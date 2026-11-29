@@ -1,0 +1,64 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    const supabase = createClient();
+    if (mode === 'login') {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) setMsg({ type: 'error', text: error.message });
+      else router.replace('/invoices');
+    } else {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (error) setMsg({ type: 'error', text: error.message });
+      else setMsg({ type: 'ok', text: 'Check your email to confirm, then log in.' });
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="auth-wrap">
+      <form className="card auth-card stack" onSubmit={submit}>
+        <div>
+          <h1>Bookkeeping Inbox</h1>
+          <p className="muted">{mode === 'login' ? 'Log in to continue' : 'Create your account'}</p>
+        </div>
+        {msg && <div className={`notice ${msg.type === 'error' ? 'error' : ''}`}>{msg.text}</div>}
+        <label>
+          Email
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label>
+          Password
+          <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <button className="btn" disabled={busy}>
+          {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Sign up'}
+        </button>
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}
+        >
+          {mode === 'login' ? 'New here? Create account' : 'Have an account? Log in'}
+        </button>
+      </form>
+    </div>
+  );
+}
