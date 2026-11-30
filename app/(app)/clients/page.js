@@ -1,5 +1,21 @@
+import { revalidatePath } from 'next/cache';
 import { requireFirm } from '@/lib/firm';
+import { audit } from '@/lib/audit';
+import DeleteClientButton from './DeleteClientButton';
 import { QBO_ENV } from '@/lib/config';
+
+async function deleteClient(formData) {
+  'use server';
+  const id = String(formData.get('id') || '');
+  const { supabase, firm, user } = await requireFirm();
+  // RLS limits this to the user's own firm.
+  const { data: client } = await supabase.from('clients').select('id, name').eq('id', id).maybeSingle();
+  if (!client) return;
+  const { error } = await supabase.from('clients').delete().eq('id', client.id);
+  if (error) throw new Error(error.message);
+  await audit({ firmId: firm.id, userId: user.id, action: 'client.deleted', entity: 'client', entityId: client.id, details: { name: client.name } });
+  revalidatePath('/clients');
+}
 
 const MESSAGES = {
   qbo_added: { type: 'ok', text: 'Client added from QuickBooks ✓' },
@@ -72,6 +88,7 @@ export default async function ClientsPage({ searchParams }) {
                     <a className="btn secondary small" href={`/api/qbo/connect?client=${c.id}`}>
                       {c.qbo_realm_id ? 'Reconnect' : 'Connect QuickBooks'}
                     </a>
+                    <DeleteClientButton id={c.id} name={c.name} action={deleteClient} />
                   </td>
                 </tr>
               ))}
