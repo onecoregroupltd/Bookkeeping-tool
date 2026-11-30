@@ -6,8 +6,8 @@ import { audit } from '@/lib/audit';
 
 export async function GET(request) {
   const url = new URL(request.url);
-  const back = (msg) => {
-    const res = NextResponse.redirect(new URL(`/clients?msg=${msg}`, url.origin));
+  const back = (msg, clientId) => {
+    const res = NextResponse.redirect(new URL(clientId ? `/clients/${clientId}?msg=${msg}` : `/clients?msg=${msg}`, url.origin));
     res.cookies.delete({ name: 'qbo_state', path: '/api/qbo' });
     return res;
   };
@@ -90,7 +90,7 @@ export async function GET(request) {
       entityId: clientId,
       details: { realmId, companyName },
     });
-    return back(created ? 'qbo_added' : 'qbo_connected');
+    return back(created ? 'qbo_added' : 'qbo_connected', clientId);
   } catch (e) {
     console.error('QBO callback failed', e);
     return back('qbo_error');

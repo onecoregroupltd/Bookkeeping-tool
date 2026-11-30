@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { syncMailbox } from '@/lib/outlook';
+import { fetchForMailboxes } from '@/lib/mail';
 import { audit } from '@/lib/audit';
 
 export const maxDuration = 300;
@@ -14,23 +14,12 @@ async function fetchInvoices(formData) {
   const to = String(formData.get('to') || '');
   if (!from || !to) redirect('/invoices?fetch=missing');
 
-  let q = supabase.from('mailboxes').select('id, firm_id, client_id, email').eq('firm_id', firm.id).eq('active', true);
+  let q = supabase.from('mailboxes').select('id, firm_id, client_id, provider, email').eq('firm_id', firm.id).eq('active', true);
   if (clientId) q = q.eq('client_id', clientId);
   const { data: mailboxes } = await q;
   if (!mailboxes?.length) redirect('/invoices?fetch=nomailbox');
 
-  const total = { added: 0, duplicates: 0, errors: 0 };
-  for (const m of mailboxes) {
-    try {
-      const r = await syncMailbox(m, { from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z` });
-      total.added += r.added;
-      total.duplicates += r.duplicates;
-      total.errors += r.errors;
-    } catch (e) {
-      console.error('sync failed', m.email, e);
-      total.errors++;
-    }
-  }
+  const total = await fetchForMailboxes(mailboxes, { from, to });
   await audit({ firmId: firm.id, userId: user.id, action: 'invoices.fetched', details: { clientId, from, to, ...total } });
   revalidatePath('/invoices');
   redirect(`/invoices?fetch=done&added=${total.added}&dupes=${total.duplicates}&errors=${total.errors}`);
