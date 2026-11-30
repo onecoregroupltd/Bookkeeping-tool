@@ -21,6 +21,9 @@ const MESSAGES = {
   qbo_added: { type: 'ok', text: 'Client added from QuickBooks ✓' },
   qbo_connected: { type: 'ok', text: 'QuickBooks connected ✓' },
   qbo_error: { type: 'error', text: 'QuickBooks connection failed. Please try again.' },
+  ol_connected: { type: 'ok', text: 'Outlook connected ✓' },
+  ol_error: { type: 'error', text: 'Outlook connection failed. Please try again.' },
+  ol_setup: { type: 'error', text: 'Microsoft keys are missing in Vercel (MS_CLIENT_ID / MS_CLIENT_SECRET).' },
   qbo_state: { type: 'error', text: 'QuickBooks connection expired. Please try again.' },
 };
 
@@ -78,11 +81,12 @@ export default async function ClientsPage({ searchParams }) {
                     )}
                   </td>
                   <td>
-                    {c.mailboxes?.length ? (
-                      c.mailboxes.map((m) => m.email).join(', ')
-                    ) : (
-                      <span className="muted">None yet (Outlook coming next)</span>
-                    )}
+                    <div className="row" style={{ gap: 6 }}>
+                      {c.mailboxes?.map((m) => (
+                        <span key={m.id} className="pill ok">✉ {m.email}</span>
+                      ))}
+                      <a className="btn secondary small" href={`/api/outlook/connect?client=${c.id}`}>+ Outlook</a>
+                    </div>
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     <a className="btn secondary small" href={`/api/qbo/connect?client=${c.id}`}>
