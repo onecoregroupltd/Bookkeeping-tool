@@ -18,7 +18,7 @@ export async function GET(request) {
   const saved = request.cookies.get('qbo_state')?.value;
 
   if (!code || !realmId || !state || state !== saved) return back('qbo_state');
-  const clientId = state.split('.')[1];
+  const target = state.split('.')[1]; // 'new' or a client id
 
   const supabase = await createClient();
   const {
@@ -26,12 +26,17 @@ export async function GET(request) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.redirect(new URL('/login', url.origin));
 
-  const { data: client } = await supabase.from('clients').select('id, firm_id').eq('id', clientId).maybeSingle();
-  if (!client) return back('qbo_error');
+  const { data: member } = await supabase
+    .from('firm_members')
+    .select('firm_id')
+    .eq('user_id', user.id)
+    .limit(1)
+    .maybeSingle();
+  if (!member) return NextResponse.redirect(new URL('/onboarding', url.origin));
+  const firmId = member.firm_id;
 
   try {
     const tokens = await exchangeCode(code);
-    await saveTokens({ firmId: client.firm_id, clientId: client.id, tokens });
 
     let companyName = null;
     try {
@@ -41,20 +46,51 @@ export async function GET(request) {
       console.error('companyinfo failed', e);
     }
 
-    await createAdminClient()
+    const admin = createAdminClient();
+    let clientId;
+    let created = false;
+
+    if (target === 'new') {
+      // Same QuickBooks company already added? Reuse it.
+      const { data: existing } = await admin
+        .from('clients')
+        .select('id')
+        .eq('firm_id', firmId)
+        .eq('qbo_realm_id', realmId)
+        .maybeSingle();
+      if (existing) {
+        clientId = existing.id;
+      } else {
+        const { data: inserted, error } = await admin
+          .from('clients')
+          .insert({ firm_id: firmId, name: companyName || `QuickBooks ${realmId}` })
+          .select('id')
+          .single();
+        if (error) throw new Error(error.message);
+        clientId = inserted.id;
+        created = true;
+      }
+    } else {
+      const { data: client } = await supabase.from('clients').select('id').eq('id', target).maybeSingle();
+      if (!client) return back('qbo_error');
+      clientId = client.id;
+    }
+
+    await saveTokens({ firmId, clientId, tokens });
+    await admin
       .from('clients')
       .update({ qbo_realm_id: realmId, qbo_company_name: companyName, qbo_connected_at: new Date().toISOString() })
-      .eq('id', client.id);
+      .eq('id', clientId);
 
     await audit({
-      firmId: client.firm_id,
+      firmId,
       userId: user.id,
-      action: 'qbo.connected',
+      action: created ? 'client.created_from_qbo' : 'qbo.connected',
       entity: 'client',
-      entityId: client.id,
+      entityId: clientId,
       details: { realmId, companyName },
     });
-    return back('qbo_connected');
+    return back(created ? 'qbo_added' : 'qbo_connected');
   } catch (e) {
     console.error('QBO callback failed', e);
     return back('qbo_error');
