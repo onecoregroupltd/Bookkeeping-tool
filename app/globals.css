@@ -63,6 +63,7 @@ tr:last-child td { border-bottom: none; }
 
 .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 .pill.new { background: var(--accent-soft); color: var(--accent); }
+.pill.ready { background: #ecfdf3; color: #027a48; }
 .pill.needs_review { background: #fffaeb; color: #b54708; }
 .pill.approved { background: #f0f9ff; color: #026aa2; }
 .pill.posted { background: #ecfdf3; color: #027a48; }

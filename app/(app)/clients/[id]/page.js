@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireFirm } from '@/lib/firm';
 import { audit } from '@/lib/audit';
 import { fetchForMailboxes } from '@/lib/mail';
+import { readPendingInvoices } from '@/lib/reader';
 import ConfirmButton from '../ConfirmButton';
 
 export const maxDuration = 300;
@@ -62,9 +63,17 @@ async function fetchNow(formData) {
   if (!mailboxes?.length) redirect(`/clients/${clientId}?msg=nomailbox`);
 
   const t = await fetchForMailboxes(mailboxes, { from, to });
+  let r = { read: 0, ready: 0, review: 0, errors: 0, lastError: null };
+  try {
+    r = await readPendingInvoices({ firmId: firm.id, clientId });
+  } catch (e) {
+    r.lastError = e.message;
+  }
+  t.errors += r.errors;
+  if (r.lastError) t.lastError = r.lastError;
   await audit({ firmId: firm.id, userId: user.id, action: 'invoices.fetched', details: { clientId, from, to, ...t } });
   revalidatePath(`/clients/${clientId}`);
-  redirect(`/clients/${clientId}?fetched=1&added=${t.added}&dupes=${t.duplicates}&errors=${t.errors}${t.lastError ? `&err=${encodeURIComponent(t.lastError)}` : ''}`);
+  redirect(`/clients/${clientId}?fetched=1&added=${t.added}&dupes=${t.duplicates}&read=${r.read}&ready=${r.ready}&errors=${t.errors}${t.lastError ? `&err=${encodeURIComponent(t.lastError)}` : ''}`);
 }
 
 const gbp = (n) => (n == null ? '—' : Number(n).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' }));
@@ -91,7 +100,7 @@ export default async function ClientPage({ params, searchParams }) {
 
   const m = MESSAGES[sp?.msg];
   const msg = sp?.fetched
-    ? [Number(sp.errors) ? 'error' : 'ok', `Fetched: ${sp.added} new, ${sp.dupes} duplicates skipped${Number(sp.errors) ? `, ${sp.errors} errors` : ''}.${sp.err ? ` Error: ${sp.err}` : ''}`]
+    ? [Number(sp.errors) ? 'error' : 'ok', `Fetched ${sp.added} new, ${sp.dupes} duplicates skipped. Read ${sp.read || 0} (${sp.ready || 0} ready)${Number(sp.errors) ? `, ${sp.errors} errors` : ''}.${sp.err ? ` Error: ${sp.err}` : ''}`]
     : m;
 
   const today = new Date().toISOString().slice(0, 10);
@@ -161,7 +170,7 @@ export default async function ClientPage({ params, searchParams }) {
         <input type="date" name="from" defaultValue={weekAgo} />
         <span className="muted">to</span>
         <input type="date" name="to" defaultValue={today} />
-        <button className="btn">Fetch</button>
+        <button className="btn">Fetch &amp; read</button>
       </form>
 
       {/* Recent invoices */}
@@ -191,7 +200,7 @@ export default async function ClientPage({ params, searchParams }) {
                   <td>{i.supplier_name || <span className="muted">Not read yet</span>}</td>
                   <td>{i.invoice_number || '—'}</td>
                   <td className="num">{gbp(i.total_amount)}</td>
-                  <td><span className={`pill ${i.status}`}>{i.status.replace('_', ' ')}</span></td>
+                  <td><span className={`pill ${i.status}`}>{i.status === 'new' ? 'not read' : i.status.replace('_', ' ')}</span></td>
                   <td><a href={`/api/invoices/${i.id}/file`} target="_blank" rel="noreferrer">📄 {i.file_name || 'View'}</a></td>
                 </tr>
               ))}
