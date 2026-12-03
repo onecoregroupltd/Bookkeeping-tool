@@ -64,7 +64,7 @@ async function fetchNow(formData) {
   const t = await fetchForMailboxes(mailboxes, { from, to });
   await audit({ firmId: firm.id, userId: user.id, action: 'invoices.fetched', details: { clientId, from, to, ...t } });
   revalidatePath(`/clients/${clientId}`);
-  redirect(`/clients/${clientId}?fetched=1&added=${t.added}&dupes=${t.duplicates}&errors=${t.errors}`);
+  redirect(`/clients/${clientId}?fetched=1&added=${t.added}&dupes=${t.duplicates}&errors=${t.errors}${t.lastError ? `&err=${encodeURIComponent(t.lastError)}` : ''}`);
 }
 
 const gbp = (n) => (n == null ? '—' : Number(n).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' }));
@@ -91,7 +91,7 @@ export default async function ClientPage({ params, searchParams }) {
 
   const m = MESSAGES[sp?.msg];
   const msg = sp?.fetched
-    ? [Number(sp.errors) ? 'error' : 'ok', `Fetched: ${sp.added} new, ${sp.dupes} duplicates skipped${Number(sp.errors) ? `, ${sp.errors} errors` : ''}.`]
+    ? [Number(sp.errors) ? 'error' : 'ok', `Fetched: ${sp.added} new, ${sp.dupes} duplicates skipped${Number(sp.errors) ? `, ${sp.errors} errors` : ''}.${sp.err ? ` Error: ${sp.err}` : ''}`]
     : m;
 
   const today = new Date().toISOString().slice(0, 10);

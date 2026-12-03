@@ -22,7 +22,7 @@ async function fetchInvoices(formData) {
   const total = await fetchForMailboxes(mailboxes, { from, to });
   await audit({ firmId: firm.id, userId: user.id, action: 'invoices.fetched', details: { clientId, from, to, ...total } });
   revalidatePath('/invoices');
-  redirect(`/invoices?fetch=done&added=${total.added}&dupes=${total.duplicates}&errors=${total.errors}`);
+  redirect(`/invoices?fetch=done&added=${total.added}&dupes=${total.duplicates}&errors=${total.errors}${total.lastError ? `&err=${encodeURIComponent(total.lastError)}` : ''}`);
 }
 import { requireFirm } from '@/lib/firm';
 
@@ -67,7 +67,7 @@ export default async function InvoicesPage({ searchParams }) {
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const fetchMsg =
     sp?.fetch === 'done'
-      ? { type: Number(sp.errors) ? 'error' : 'ok', text: `Fetched: ${sp.added} new, ${sp.dupes} duplicates skipped${Number(sp.errors) ? `, ${sp.errors} errors` : ''}.` }
+      ? { type: Number(sp.errors) ? 'error' : 'ok', text: `Fetched: ${sp.added} new, ${sp.dupes} duplicates skipped${Number(sp.errors) ? `, ${sp.errors} errors` : ''}.${sp.err ? ` Error: ${sp.err}` : ''}` }
       : sp?.fetch === 'nomailbox'
       ? { type: 'error', text: 'No Outlook account connected for that client yet. Add one on the Clients page.' }
       : sp?.fetch === 'missing'
