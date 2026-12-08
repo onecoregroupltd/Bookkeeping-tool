@@ -5,6 +5,8 @@ import { requireFirm } from '@/lib/firm';
 import { fetchForMailboxes } from '@/lib/mail';
 import { readPendingInvoices } from '@/lib/reader';
 import { audit } from '@/lib/audit';
+import { createSupplierFromInvoice } from '../actions';
+import ConfirmSubmit from '../ConfirmSubmit';
 
 export const maxDuration = 300;
 
@@ -150,6 +152,8 @@ export default async function InvoicesPage({ searchParams }) {
       `Read ${sp.read}: ${sp.ready} ready, ${sp.review} need review.${Number(sp.errors) ? ` ${sp.errors} errors.` : ''}${sp.err ? ` ${sp.err}` : ''}`,
     ];
   else if (sp?.err) msg = ['error', sp.err];
+  else if (sp?.msg === 'supplier_created') msg = ['ok', `Supplier created in QuickBooks ✓ and linked to ${sp.n || 1} invoice(s).`];
+  else if (sp?.msg === 'supplier_linked') msg = ['ok', `Supplier already existed in QuickBooks, linked to ${sp.n || 1} invoice(s) ✓`];
   else if (sp?.msg === 'missing') msg = ['error', 'Please pick both dates.'];
   else if (sp?.msg === 'nomailbox') msg = ['error', 'No email account connected for that client yet. Add one on the client page.'];
 
@@ -258,6 +262,16 @@ export default async function InvoicesPage({ searchParams }) {
                       i.extracted.supplier_name_on_invoice !== i.supplier_name && (
                         <div className="muted" style={{ fontSize: 12 }}>on invoice: {i.extracted.supplier_name_on_invoice}</div>
                       )}
+                    {i.flags?.includes('new_supplier') && i.supplier_name && (
+                      <div style={{ marginTop: 4 }}>
+                        <ConfirmSubmit
+                          action={createSupplierFromInvoice}
+                          fields={{ id: i.id, back: `/invoices?${qs({ status, client: clientId })}` }}
+                          label="+ Create supplier"
+                          confirmText={`Create "${i.extracted?.supplier_name_on_invoice || i.supplier_name}" as a new supplier in ${i.clients?.name || 'QuickBooks'}?\n\nIf a supplier with this exact name already exists, it will be linked instead.`}
+                        />
+                      </div>
+                    )}
                   </td>
                   <td>{i.invoice_number || '—'}</td>
                   <td>{date(i.invoice_date)}</td>

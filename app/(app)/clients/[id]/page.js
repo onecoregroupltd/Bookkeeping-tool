@@ -6,6 +6,8 @@ import { audit } from '@/lib/audit';
 import { fetchForMailboxes } from '@/lib/mail';
 import { readPendingInvoices } from '@/lib/reader';
 import ConfirmButton from '../ConfirmButton';
+import AutoFetchSelect from '../../AutoFetchSelect';
+import { setAutoFetch, syncQboNow } from '../../actions';
 
 export const maxDuration = 300;
 
@@ -22,6 +24,8 @@ const MESSAGES = {
   removed: ['ok', 'Email account removed.'],
   missing: ['error', 'Please pick both dates.'],
   nomailbox: ['error', 'Connect an email account first.'],
+  qbo_synced: ['ok', 'Suppliers, accounts and VAT codes synced from QuickBooks ✓'],
+  auto_saved: ['ok', 'Auto-fetch setting saved ✓'],
 };
 
 async function removeMailbox(formData) {
@@ -86,7 +90,7 @@ export default async function ClientPage({ params, searchParams }) {
 
   const { data: client } = await supabase
     .from('clients')
-    .select('id, name, qbo_realm_id, qbo_company_name, qbo_connected_at, mailboxes(id, provider, email, last_synced_at)')
+    .select('id, name, qbo_realm_id, qbo_company_name, qbo_connected_at, qbo_synced_at, qbo_sync_error, mailboxes(id, provider, email, last_synced_at, auto_fetch, last_auto_error)')
     .eq('id', id)
     .maybeSingle();
   if (!client) notFound();
@@ -98,7 +102,13 @@ export default async function ClientPage({ params, searchParams }) {
     .order('created_at', { ascending: false })
     .limit(10);
 
-  const m = MESSAGES[sp?.msg];
+  const count = (table) =>
+    supabase.from(table).select('qbo_id', { count: 'exact', head: true }).eq('client_id', id).eq('active', true);
+  const [{ count: nVendors }, { count: nAccounts }, { count: nTax }] = client.qbo_realm_id
+    ? await Promise.all([count('qbo_vendors'), count('qbo_accounts'), count('qbo_tax_codes')])
+    : [{}, {}, {}];
+
+  const m = sp?.err ? ['error', sp.err] : MESSAGES[sp?.msg];
   const msg = sp?.fetched
     ? [Number(sp.errors) ? 'error' : 'ok', `Fetched ${sp.added} new, ${sp.dupes} duplicates skipped. Read ${sp.read || 0} (${sp.ready || 0} ready)${Number(sp.errors) ? `, ${sp.errors} errors` : ''}.${sp.err ? ` Error: ${sp.err}` : ''}`]
     : m;
@@ -132,11 +142,26 @@ export default async function ClientPage({ params, searchParams }) {
               <span className="pill ok">✓ Connected</span>
               <p style={{ margin: '8px 0 0' }}>{client.qbo_company_name}</p>
               <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>Since {when(client.qbo_connected_at)}</p>
+              <p style={{ margin: '10px 0 0', fontSize: 13 }}>
+                {nVendors || 0} suppliers · {nAccounts || 0} accounts · {nTax || 0} VAT codes
+              </p>
+              <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                Last synced: {when(client.qbo_synced_at)} (auto every 12h)
+              </p>
+              {client.qbo_sync_error && (
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--bad)' }}>Last sync error: {client.qbo_sync_error}</p>
+              )}
             </div>
           ) : (
             <span className="pill off">Not connected</span>
           )}
-          <div>
+          <div className="row">
+            {client.qbo_realm_id && (
+              <form action={syncQboNow}>
+                <input type="hidden" name="client" value={client.id} />
+                <button className="btn small">↻ Sync from QuickBooks</button>
+              </form>
+            )}
             <a className="btn secondary small" href={`/api/qbo/connect?client=${client.id}`}>
               {client.qbo_realm_id ? 'Reconnect' : 'Connect QuickBooks'}
             </a>
@@ -152,6 +177,12 @@ export default async function ClientPage({ params, searchParams }) {
               <div>
                 <strong>{mb.provider === 'gmail' ? '📧 Gmail' : '📨 Outlook'}</strong> · {mb.email}
                 <div className="muted" style={{ fontSize: 12 }}>Last fetched: {when(mb.last_synced_at)}</div>
+                {mb.last_auto_error && (
+                  <div style={{ fontSize: 12, color: 'var(--bad)' }}>Auto-fetch error: {mb.last_auto_error}</div>
+                )}
+                <div style={{ marginTop: 6 }}>
+                  <AutoFetchSelect action={setAutoFetch} id={mb.id} value={mb.auto_fetch} back={`/clients/${client.id}`} />
+                </div>
               </div>
               <ConfirmButton action={removeMailbox} id={mb.id} label="Remove" small confirmText={`Remove ${mb.email}? Invoices already fetched stay.`} />
             </div>

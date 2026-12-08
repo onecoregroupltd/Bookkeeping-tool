@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@/lib/config';
 
-const PUBLIC = ['/login', '/auth/callback'];
+const PUBLIC = ['/login', '/auth/callback', '/api/cron'];
 
 export async function middleware(request) {
   let response = NextResponse.next({ request });

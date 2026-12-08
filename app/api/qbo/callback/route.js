@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { exchangeCode, saveTokens, qboFetch } from '@/lib/qbo';
 import { audit } from '@/lib/audit';
+import { syncQboLists } from '@/lib/qboSync';
 
 export async function GET(request) {
   const url = new URL(request.url);
@@ -81,6 +82,13 @@ export async function GET(request) {
       .from('clients')
       .update({ qbo_realm_id: realmId, qbo_company_name: companyName, qbo_connected_at: new Date().toISOString() })
       .eq('id', clientId);
+
+    // Pull suppliers, accounts and VAT codes straight away.
+    try {
+      await syncQboLists(clientId);
+    } catch (e) {
+      console.error('QBO list sync failed', e);
+    }
 
     await audit({
       firmId,
