@@ -27,7 +27,7 @@ export async function setAutoFetch(formData) {
     .select('id, email, client_id')
     .maybeSingle();
   if (error || !m) throw new Error(error?.message || 'Email account not found');
-  await audit({ firmId: firm.id, userId: user.id, action: 'mailbox.auto_fetch', entity: 'mailbox', entityId: m.id, details: { email: m.email, value } });
+  await audit({ firmId: firm.id, userId: user.id, action: 'mailbox.auto_fetch', entity: 'mailbox', entityId: m.id, details: { clientId: m.client_id, email: m.email, value } });
   revalidatePath('/settings');
   revalidatePath(`/clients/${m.client_id}`);
   redirect(withMsg(back(formData, '/settings'), { msg: 'auto_saved' }));
@@ -49,6 +49,43 @@ export async function syncQboNow(formData) {
   await audit({ firmId: firm.id, userId: user.id, action: 'qbo.lists_synced', entity: 'client', entityId: clientId, details: r });
   revalidatePath(`/clients/${clientId}`);
   redirect(withMsg(path, { msg: 'qbo_synced' }));
+}
+
+// Default category + VAT code for one supplier (used by the reader instead of AI guessing).
+export async function saveSupplierRule(formData) {
+  const { supabase, firm, user } = await requireFirm();
+  const clientId = String(formData.get('client'));
+  const vendorId = String(formData.get('vendor'));
+  const account = String(formData.get('account') || '') || null;
+  const taxCode = String(formData.get('tax_code') || '') || null;
+  const path = back(formData, `/clients/${clientId}/suppliers`);
+
+  const { data: v } = await supabase
+    .from('qbo_vendors')
+    .select('qbo_id, name, firm_id')
+    .eq('client_id', clientId)
+    .eq('qbo_id', vendorId)
+    .maybeSingle();
+  if (!v) throw new Error('Supplier not found');
+
+  // Remove any old rule for this supplier (by id or name), then save the new one.
+  await supabase.from('supplier_rules').delete().eq('client_id', clientId).eq('supplier_qbo_id', v.qbo_id);
+  await supabase.from('supplier_rules').delete().eq('client_id', clientId).eq('supplier_name', v.name);
+  if (account || taxCode) {
+    const { error } = await supabase.from('supplier_rules').insert({
+      firm_id: v.firm_id,
+      client_id: clientId,
+      supplier_name: v.name,
+      supplier_qbo_id: v.qbo_id,
+      account_qbo_id: account,
+      tax_code_qbo_id: taxCode,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) redirect(withMsg(path, { err: error.message.slice(0, 200) }));
+  }
+  await audit({ firmId: firm.id, userId: user.id, action: 'supplier.rule_saved', entity: 'client', entityId: clientId, details: { supplier: v.name, account, taxCode } });
+  revalidatePath(`/clients/${clientId}/suppliers`);
+  redirect(withMsg(path, { msg: 'rule_saved' }));
 }
 
 // "New supplier" → create it in QuickBooks and link it to the invoice (and any others from the same supplier).
@@ -104,7 +141,7 @@ export async function createSupplierFromInvoice(formData) {
     action: vendor.created ? 'qbo.vendor_created' : 'qbo.vendor_linked',
     entity: 'invoice',
     entityId: inv.id,
-    details: { vendorId: vendor.id, name: vendor.name, invoices: targets.length },
+    details: { clientId: inv.client_id, vendorId: vendor.id, name: vendor.name, invoices: targets.length },
   });
   revalidatePath('/invoices');
   redirect(withMsg(path, { msg: vendor.created ? 'supplier_created' : 'supplier_linked', n: String(targets.length) }));

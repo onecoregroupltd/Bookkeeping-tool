@@ -143,7 +143,9 @@ export default async function ClientPage({ params, searchParams }) {
               <p style={{ margin: '8px 0 0' }}>{client.qbo_company_name}</p>
               <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>Since {when(client.qbo_connected_at)}</p>
               <p style={{ margin: '10px 0 0', fontSize: 13 }}>
-                {nVendors || 0} suppliers · {nAccounts || 0} accounts · {nTax || 0} VAT codes
+                <Link href={`/clients/${client.id}/suppliers`}>{nVendors || 0} suppliers</Link> ·{' '}
+                <Link href={`/clients/${client.id}/suppliers?tab=accounts`}>{nAccounts || 0} accounts</Link> ·{' '}
+                <Link href={`/clients/${client.id}/suppliers?tab=vat`}>{nTax || 0} VAT codes</Link>
               </p>
               <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
                 Last synced: {when(client.qbo_synced_at)} (auto every 12h)
@@ -161,6 +163,9 @@ export default async function ClientPage({ params, searchParams }) {
                 <input type="hidden" name="client" value={client.id} />
                 <button className="btn small">↻ Sync from QuickBooks</button>
               </form>
+            )}
+            {client.qbo_realm_id && (
+              <Link className="btn secondary small" href={`/clients/${client.id}/suppliers`}>Suppliers &amp; VAT defaults</Link>
             )}
             <a className="btn secondary small" href={`/api/qbo/connect?client=${client.id}`}>
               {client.qbo_realm_id ? 'Reconnect' : 'Connect QuickBooks'}
@@ -208,7 +213,10 @@ export default async function ClientPage({ params, searchParams }) {
       <div className="card" style={{ padding: 0 }}>
         <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px 0' }}>
           <h3 style={{ margin: 0 }}>Recent invoices</h3>
-          <Link href={`/invoices?client=${client.id}`}>See all →</Link>
+          <div className="row">
+            <Link href={`/clients/${client.id}/suppliers?tab=activity`}>Activity</Link>
+            <Link href={`/invoices?client=${client.id}`}>See all →</Link>
+          </div>
         </div>
         {!invoices?.length ? (
           <div className="empty">No invoices yet.</div>
