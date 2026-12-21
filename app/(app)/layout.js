@@ -1,7 +1,8 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireFirm } from '@/lib/firm';
 import { createClient } from '@/lib/supabase/server';
+import Icon from '../Icon';
+import NavLinks from './NavLinks';
 
 async function logout() {
   'use server';
@@ -16,21 +17,28 @@ export default async function AppLayout({ children }) {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          Bookkeeping Inbox
-          <small>{firm.name}</small>
+          <div className="brand-mark"><Icon name="inbox" size={17} /></div>
+          <div style={{ minWidth: 0 }}>
+            <div className="brand-name">Bookkeeping Inbox</div>
+            <div className="brand-firm">{firm.name}</div>
+          </div>
         </div>
-        <nav className="nav">
-          <Link href="/invoices">📥 Invoices</Link>
-          <Link href="/clients">🏢 Clients</Link>
-          <Link href="/settings">⚙️ Settings</Link>
-        </nav>
+        <div className="nav-label">Workspace</div>
+        <NavLinks />
         <div className="spacer" />
-        <div className="muted" style={{ padding: '0 10px', fontSize: 12 }}>{user.email}</div>
-        <form action={logout}>
-          <button className="btn secondary small" style={{ width: '100%', marginTop: 8 }}>Log out</button>
-        </form>
+        <div className="user-box">
+          <div className="avatar">{(user.email || '?').slice(0, 1).toUpperCase()}</div>
+          <div className="user-email" title={user.email}>{user.email}</div>
+          <form action={logout}>
+            <button className="icon-btn" title="Log out" style={{ background: 'none', cursor: 'pointer' }}>
+              <Icon name="logout" />
+            </button>
+          </form>
+        </div>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main">
+        <div className="container">{children}</div>
+      </main>
     </div>
   );
 }

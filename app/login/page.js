@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import Icon from '../Icon';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,8 +37,12 @@ export default function LoginPage() {
     <div className="auth-wrap">
       <form className="card auth-card stack" onSubmit={submit}>
         <div>
-          <h1>Bookkeeping Inbox</h1>
-          <p className="muted">{mode === 'login' ? 'Log in to continue' : 'Create your account'}</p>
+          <div className="auth-brand">
+            <div className="brand-mark"><Icon name="inbox" size={17} /></div>
+            <span className="brand-name">Bookkeeping Inbox</span>
+          </div>
+          <h1 style={{ marginTop: 18 }}>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+          <p className="muted" style={{ marginTop: 4 }}>{mode === 'login' ? 'Log in to continue.' : 'Takes less than a minute.'}</p>
         </div>
         {msg && <div className={`notice ${msg.type === 'error' ? 'error' : ''}`}>{msg.text}</div>}
         <label>
@@ -48,12 +53,12 @@ export default function LoginPage() {
           Password
           <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
-        <button className="btn" disabled={busy}>
+        <button className="btn block" disabled={busy}>
           {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Sign up'}
         </button>
         <button
           type="button"
-          className="btn secondary"
+          className="btn ghost block"
           onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}
         >
           {mode === 'login' ? 'New here? Create account' : 'Have an account? Log in'}

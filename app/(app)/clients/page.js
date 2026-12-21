@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireFirm } from '@/lib/firm';
 import { QBO_ENV } from '@/lib/config';
+import Icon from '../../Icon';
 
 const MESSAGES = {
   qbo_error: { type: 'error', text: 'QuickBooks connection failed. Please try again.' },
@@ -25,46 +26,70 @@ export default async function ClientsPage({ searchParams }) {
         <div>
           <h1>Clients</h1>
           <p className="muted">
-            Click a client to manage its QuickBooks and email accounts.
-            {QBO_ENV === 'sandbox' && ' (QuickBooks: sandbox mode)'}
+            Each client links one QuickBooks company and its email accounts.
+            {QBO_ENV === 'sandbox' && ' QuickBooks is in sandbox mode.'}
           </p>
         </div>
-        <a className="btn" href="/api/qbo/connect">+ Add client from QuickBooks</a>
+        <a className="btn" href="/api/qbo/connect"><Icon name="plus" />Add client from QuickBooks</a>
       </div>
 
-      {msg && <div className={`notice ${msg.type === 'error' ? 'error' : ''}`} style={{ marginBottom: 14 }}>{msg.text}</div>}
+      {msg && (
+        <div className={`notice ${msg.type === 'error' ? 'error' : ''}`}>
+          <Icon name={msg.type === 'error' ? 'alert' : 'check'} style={{ marginTop: 2 }} />
+          <span>{msg.text}</span>
+        </div>
+      )}
 
-      <div className="card" style={{ padding: 0 }}>
+      <div className="card flush">
         {!clients?.length ? (
           <div className="empty">
-            <p style={{ fontSize: 28, margin: 0 }}>🏢</p>
-            <p>No clients yet. Click <strong>Add client from QuickBooks</strong> and pick a company.</p>
+            <div className="empty-icon"><Icon name="building" size={20} /></div>
+            <p className="empty-title">No clients yet</p>
+            <p>Click <strong>Add client from QuickBooks</strong> and pick a company.</p>
           </div>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>QuickBooks</th>
-                <th>Email accounts</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {clients.map((c) => (
-                <tr key={c.id}>
-                  <td><Link href={`/clients/${c.id}`}><strong>{c.name}</strong></Link></td>
-                  <td>
-                    {c.qbo_realm_id ? <span className="pill ok">✓ Connected</span> : <span className="pill off">Not connected</span>}
-                  </td>
-                  <td>{c.mailboxes?.length ? `${c.mailboxes.length} connected` : <span className="muted">None</span>}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    <Link className="btn secondary small" href={`/clients/${c.id}`}>Open →</Link>
-                  </td>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>QuickBooks</th>
+                  <th>Email accounts</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {clients.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <Link href={`/clients/${c.id}`} className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+                        <span className="avatar">{c.name.slice(0, 1).toUpperCase()}</span>
+                        <span>
+                          <span className="cell-main" style={{ display: 'block' }}>{c.name}</span>
+                          {c.qbo_company_name && c.qbo_company_name !== c.name && (
+                            <span className="cell-sub" style={{ display: 'block' }}>{c.qbo_company_name}</span>
+                          )}
+                        </span>
+                      </Link>
+                    </td>
+                    <td>
+                      {c.qbo_realm_id ? <span className="pill ok">Connected</span> : <span className="pill off">Not connected</span>}
+                    </td>
+                    <td className="muted">
+                      {c.mailboxes?.length
+                        ? c.mailboxes.length === 1
+                          ? c.mailboxes[0].email
+                          : `${c.mailboxes[0].email} +${c.mailboxes.length - 1}`
+                        : 'None'}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <Link className="icon-btn" href={`/clients/${c.id}`} title="Open"><Icon name="chevronRight" /></Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </>

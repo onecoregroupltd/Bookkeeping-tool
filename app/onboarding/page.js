@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import Icon from '../Icon';
 
 async function createFirm(formData) {
   'use server';
@@ -30,14 +31,18 @@ export default async function Onboarding() {
     <div className="auth-wrap">
       <form action={createFirm} className="card auth-card stack">
         <div>
-          <h1>Welcome 👋</h1>
-          <p className="muted">What's your firm called?</p>
+          <div className="auth-brand">
+            <div className="brand-mark"><Icon name="inbox" size={17} /></div>
+            <span className="brand-name">Bookkeeping Inbox</span>
+          </div>
+          <h1 style={{ marginTop: 18 }}>Set up your firm</h1>
+          <p className="muted" style={{ marginTop: 4 }}>What's your firm called?</p>
         </div>
         <label>
           Firm name
           <input name="name" required placeholder="e.g. One Core Bookkeeping" />
         </label>
-        <button className="btn">Continue</button>
+        <button className="btn block">Continue</button>
       </form>
     </div>
   );

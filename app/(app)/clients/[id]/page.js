@@ -6,16 +6,17 @@ import { audit } from '@/lib/audit';
 import { fetchForMailboxes } from '@/lib/mail';
 import { readPendingInvoices } from '@/lib/reader';
 import ConfirmButton from '../ConfirmButton';
+import Icon from '../../../Icon';
 import AutoFetchSelect from '../../AutoFetchSelect';
 import { setAutoFetch, syncQboNow } from '../../actions';
 
 export const maxDuration = 300;
 
 const MESSAGES = {
-  qbo_added: ['ok', 'Client added from QuickBooks ✓'],
-  qbo_connected: ['ok', 'QuickBooks connected ✓'],
-  gmail_connected: ['ok', 'Gmail connected ✓'],
-  outlook_connected: ['ok', 'Outlook connected ✓'],
+  qbo_added: ['ok', 'Client added from QuickBooks'],
+  qbo_connected: ['ok', 'QuickBooks connected'],
+  gmail_connected: ['ok', 'Gmail connected'],
+  outlook_connected: ['ok', 'Outlook connected'],
   gmail_error: ['error', 'Gmail connection failed. Please try again.'],
   outlook_error: ['error', 'Outlook connection failed. Please try again.'],
   gmail_setup: ['error', 'Google keys missing in Vercel (BKI_GOOGLE_CLIENT_ID / BKI_GOOGLE_CLIENT_SECRET).'],
@@ -24,8 +25,8 @@ const MESSAGES = {
   removed: ['ok', 'Email account removed.'],
   missing: ['error', 'Please pick both dates.'],
   nomailbox: ['error', 'Connect an email account first.'],
-  qbo_synced: ['ok', 'Suppliers, accounts and VAT codes synced from QuickBooks ✓'],
-  auto_saved: ['ok', 'Auto-fetch setting saved ✓'],
+  qbo_synced: ['ok', 'Suppliers, accounts and VAT codes synced from QuickBooks'],
+  auto_saved: ['ok', 'Auto-fetch setting saved'],
 };
 
 async function removeMailbox(formData) {
@@ -120,131 +121,176 @@ export default async function ClientPage({ params, searchParams }) {
     <div className="stack">
       <div className="header" style={{ marginBottom: 0 }}>
         <div>
-          <Link href="/clients" className="muted">← Clients</Link>
-          <h1 style={{ marginTop: 6 }}>{client.name}</h1>
+          <Link href="/clients" className="back"><Icon name="arrowLeft" size={14} />Clients</Link>
+          <h1>{client.name}</h1>
         </div>
-        <ConfirmButton
-          action={deleteClient}
-          id={client.id}
-          label="Delete client"
-          confirmText={`Delete "${client.name}"?\n\nThis removes the client, its connections and its invoices from this app. Nothing is deleted in QuickBooks.`}
-        />
+        <div className="row">
+          <Link className="btn secondary" href={`/invoices?client=${client.id}`}><Icon name="inbox" />Invoices</Link>
+          <ConfirmButton
+            action={deleteClient}
+            id={client.id}
+            label="Delete client"
+            confirmText={`Delete "${client.name}"?\n\nThis removes the client, its connections and its invoices from this app. Nothing is deleted in QuickBooks.`}
+          />
+        </div>
       </div>
 
-      {msg && <div className={`notice ${msg[0] === 'error' ? 'error' : ''}`}>{msg[1]}</div>}
+      {msg && (
+        <div className={`notice ${msg[0] === 'error' ? 'error' : ''}`}>
+          <Icon name={msg[0] === 'error' ? 'alert' : 'check'} style={{ marginTop: 2 }} />
+          <span>{msg[1]}</span>
+        </div>
+      )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
+      <div className="grid-2">
         {/* QuickBooks */}
-        <div className="card stack">
-          <h3 style={{ margin: 0 }}>QuickBooks</h3>
-          {client.qbo_realm_id ? (
-            <div>
-              <span className="pill ok">✓ Connected</span>
-              <p style={{ margin: '8px 0 0' }}>{client.qbo_company_name}</p>
-              <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>Since {when(client.qbo_connected_at)}</p>
-              <p style={{ margin: '10px 0 0', fontSize: 13 }}>
-                <Link href={`/clients/${client.id}/suppliers`}>{nVendors || 0} suppliers</Link> ·{' '}
-                <Link href={`/clients/${client.id}/suppliers?tab=accounts`}>{nAccounts || 0} accounts</Link> ·{' '}
-                <Link href={`/clients/${client.id}/suppliers?tab=vat`}>{nTax || 0} VAT codes</Link>
-              </p>
-              <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                Last synced: {when(client.qbo_synced_at)} (auto every 12h)
-              </p>
-              {client.qbo_sync_error && (
-                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--bad)' }}>Last sync error: {client.qbo_sync_error}</p>
-              )}
+        <div className="card flush">
+          <div className="card-head">
+            <div className="row" style={{ gap: 10 }}>
+              <div className="item-icon"><Icon name="book" /></div>
+              <div>
+                <h2>QuickBooks</h2>
+                <p className="muted small-text">{client.qbo_realm_id ? client.qbo_company_name : 'Not connected yet'}</p>
+              </div>
             </div>
-          ) : (
-            <span className="pill off">Not connected</span>
-          )}
-          <div className="row">
+            {client.qbo_realm_id ? <span className="pill ok">Connected</span> : <span className="pill off">Not connected</span>}
+          </div>
+          <div className="card-body stack">
             {client.qbo_realm_id && (
-              <form action={syncQboNow}>
-                <input type="hidden" name="client" value={client.id} />
-                <button className="btn small">↻ Sync from QuickBooks</button>
-              </form>
+              <>
+                <div className="stats" style={{ marginBottom: 0, gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  <Link className="stat" href={`/clients/${client.id}/suppliers`}>
+                    <div className="stat-label">Suppliers</div>
+                    <div className="stat-value" style={{ fontSize: 20 }}>{nVendors || 0}</div>
+                  </Link>
+                  <Link className="stat" href={`/clients/${client.id}/suppliers?tab=accounts`}>
+                    <div className="stat-label">Accounts</div>
+                    <div className="stat-value" style={{ fontSize: 20 }}>{nAccounts || 0}</div>
+                  </Link>
+                  <Link className="stat" href={`/clients/${client.id}/suppliers?tab=vat`}>
+                    <div className="stat-label">VAT codes</div>
+                    <div className="stat-value" style={{ fontSize: 20 }}>{nTax || 0}</div>
+                  </Link>
+                </div>
+                <dl className="kv" style={{ margin: 0 }}>
+                  <dt>Connected</dt><dd>{when(client.qbo_connected_at)}</dd>
+                  <dt>Last synced</dt><dd>{when(client.qbo_synced_at)} <span className="muted">· auto every 12h</span></dd>
+                </dl>
+                {client.qbo_sync_error && (
+                  <p className="small-text text-bad">Last sync error: {client.qbo_sync_error}</p>
+                )}
+              </>
             )}
-            {client.qbo_realm_id && (
-              <Link className="btn secondary small" href={`/clients/${client.id}/suppliers`}>Suppliers &amp; VAT defaults</Link>
-            )}
-            <a className="btn secondary small" href={`/api/qbo/connect?client=${client.id}`}>
-              {client.qbo_realm_id ? 'Reconnect' : 'Connect QuickBooks'}
-            </a>
+            <div className="row">
+              {client.qbo_realm_id && (
+                <form action={syncQboNow}>
+                  <input type="hidden" name="client" value={client.id} />
+                  <button className="btn small"><Icon name="refresh" size={14} />Sync now</button>
+                </form>
+              )}
+              {client.qbo_realm_id && (
+                <Link className="btn secondary small" href={`/clients/${client.id}/suppliers`}>Supplier defaults</Link>
+              )}
+              <a className={`btn small ${client.qbo_realm_id ? 'ghost' : ''}`} href={`/api/qbo/connect?client=${client.id}`}>
+                <Icon name="link" size={14} />{client.qbo_realm_id ? 'Reconnect' : 'Connect QuickBooks'}
+              </a>
+            </div>
           </div>
         </div>
 
         {/* Email accounts */}
-        <div className="card stack">
-          <h3 style={{ margin: 0 }}>Email accounts</h3>
-          {!client.mailboxes?.length && <p className="muted" style={{ margin: 0 }}>None yet. Connect one or more below.</p>}
-          {client.mailboxes?.map((mb) => (
-            <div key={mb.id} className="row" style={{ justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 10 }}>
+        <div className="card flush">
+          <div className="card-head">
+            <div className="row" style={{ gap: 10 }}>
+              <div className="item-icon"><Icon name="mail" /></div>
               <div>
-                <strong>{mb.provider === 'gmail' ? '📧 Gmail' : '📨 Outlook'}</strong> · {mb.email}
-                <div className="muted" style={{ fontSize: 12 }}>Last fetched: {when(mb.last_synced_at)}</div>
-                {mb.last_auto_error && (
-                  <div style={{ fontSize: 12, color: 'var(--bad)' }}>Auto-fetch error: {mb.last_auto_error}</div>
-                )}
-                <div style={{ marginTop: 6 }}>
-                  <AutoFetchSelect action={setAutoFetch} id={mb.id} value={mb.auto_fetch} back={`/clients/${client.id}`} />
-                </div>
+                <h2>Email accounts</h2>
+                <p className="muted small-text">Invoices are collected from these inboxes</p>
               </div>
-              <ConfirmButton action={removeMailbox} id={mb.id} label="Remove" small confirmText={`Remove ${mb.email}? Invoices already fetched stay.`} />
             </div>
-          ))}
-          <div className="row">
-            <a className="btn secondary small" href={`/api/gmail/connect?client=${client.id}`}>+ Gmail</a>
-            <a className="btn secondary small" href={`/api/outlook/connect?client=${client.id}`}>+ Outlook</a>
+            <div className="row" style={{ gap: 6 }}>
+              <a className="btn secondary small" href={`/api/gmail/connect?client=${client.id}`}><Icon name="plus" size={14} />Gmail</a>
+              <a className="btn secondary small" href={`/api/outlook/connect?client=${client.id}`}><Icon name="plus" size={14} />Outlook</a>
+            </div>
+          </div>
+          <div className="card-body">
+            {!client.mailboxes?.length && <p className="muted">None yet. Connect Gmail or Outlook above.</p>}
+            {client.mailboxes?.map((mb) => (
+              <div key={mb.id} className="list-item">
+                <div className="row" style={{ alignItems: 'flex-start', gap: 10, flexWrap: 'nowrap', minWidth: 0 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="cell-main">{mb.email}</div>
+                    <div className="cell-sub">{mb.provider === 'gmail' ? 'Gmail' : 'Outlook'} · last fetched {when(mb.last_synced_at)}</div>
+                    {mb.last_auto_error && <div className="cell-sub text-bad">Auto-fetch error: {mb.last_auto_error}</div>}
+                    <div style={{ marginTop: 8 }}>
+                      <AutoFetchSelect action={setAutoFetch} id={mb.id} value={mb.auto_fetch} back={`/clients/${client.id}`} />
+                    </div>
+                  </div>
+                </div>
+                <ConfirmButton action={removeMailbox} id={mb.id} label="Remove" small confirmText={`Remove ${mb.email}? Invoices already fetched stay.`} />
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
       {/* Fetch */}
-      <form action={fetchNow} className="card row">
+      <form action={fetchNow} className="toolbar" style={{ marginBottom: 0, justifyContent: 'flex-start' }}>
         <input type="hidden" name="client" value={client.id} />
-        <strong>Fetch invoices from email</strong>
-        <input type="date" name="from" defaultValue={weekAgo} />
+        <span className="toolbar-title"><Icon name="mail" />Fetch invoices from email</span>
+        <input type="date" name="from" defaultValue={weekAgo} aria-label="From" />
         <span className="muted">to</span>
-        <input type="date" name="to" defaultValue={today} />
-        <button className="btn">Fetch &amp; read</button>
+        <input type="date" name="to" defaultValue={today} aria-label="To" />
+        <button className="btn"><Icon name="download" />Fetch &amp; read</button>
       </form>
 
       {/* Recent invoices */}
-      <div className="card" style={{ padding: 0 }}>
-        <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px 0' }}>
-          <h3 style={{ margin: 0 }}>Recent invoices</h3>
-          <div className="row">
-            <Link href={`/clients/${client.id}/suppliers?tab=activity`}>Activity</Link>
-            <Link href={`/invoices?client=${client.id}`}>See all →</Link>
+      <div className="card flush">
+        <div className="card-head">
+          <h2>Recent invoices</h2>
+          <div className="row" style={{ gap: 4 }}>
+            <Link className="btn ghost small" href={`/clients/${client.id}/suppliers?tab=activity`}><Icon name="activity" size={14} />Activity</Link>
+            <Link className="btn ghost small" href={`/invoices?client=${client.id}`}>See all<Icon name="chevronRight" size={14} /></Link>
           </div>
         </div>
         {!invoices?.length ? (
-          <div className="empty">No invoices yet.</div>
+          <div className="empty">
+            <div className="empty-icon"><Icon name="inbox" size={20} /></div>
+            <p className="empty-title">No invoices yet</p>
+            <p>Connect an email account and fetch.</p>
+          </div>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Received</th>
-                <th>Supplier</th>
-                <th>Invoice no.</th>
-                <th className="num">Total</th>
-                <th>Status</th>
-                <th>File</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map((i) => (
-                <tr key={i.id}>
-                  <td>{i.email_received_at ? new Date(i.email_received_at).toLocaleDateString('en-GB') : '—'}</td>
-                  <td>{i.supplier_name || <span className="muted">Not read yet</span>}</td>
-                  <td>{i.invoice_number || '—'}</td>
-                  <td className="num">{gbp(i.total_amount)}</td>
-                  <td><span className={`pill ${i.status}`}>{i.status === 'new' ? 'not read' : i.status.replace('_', ' ')}</span></td>
-                  <td><a href={`/api/invoices/${i.id}/file`} target="_blank" rel="noreferrer">📄 {i.file_name || 'View'}</a></td>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Received</th>
+                  <th>Supplier</th>
+                  <th className="num">Total</th>
+                  <th>Status</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {invoices.map((i) => (
+                  <tr key={i.id}>
+                    <td className="muted">{i.email_received_at ? new Date(i.email_received_at).toLocaleDateString('en-GB') : '—'}</td>
+                    <td>
+                      <div className="cell-main">{i.supplier_name || <span className="muted">Not read yet</span>}</div>
+                      {i.invoice_number && <div className="cell-sub">#{i.invoice_number}</div>}
+                    </td>
+                    <td className="num strong">{gbp(i.total_amount)}</td>
+                    <td><span className={`pill ${i.status}`}>{i.status === 'new' ? 'not read' : i.status.replace('_', ' ')}</span></td>
+                    <td style={{ textAlign: 'right' }}>
+                      <a className="icon-btn" href={`/api/invoices/${i.id}/file`} target="_blank" rel="noreferrer" title={i.file_name || 'View file'}>
+                        <Icon name="file" />
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

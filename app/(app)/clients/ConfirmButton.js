@@ -10,7 +10,7 @@ export default function ConfirmButton({ action, id, label, confirmText, small })
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <button className={`btn secondary ${small ? 'small' : ''}`} style={{ color: 'var(--bad)' }}>{label}</button>
+      <button className={`btn secondary danger ${small ? 'small' : ''}`}>{label}</button>
     </form>
   );
 }

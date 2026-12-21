@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireFirm } from '@/lib/firm';
 import { EXPENSE_TYPES } from '@/lib/qboSync';
 import { saveSupplierRule, syncQboNow } from '../../../actions';
+import Icon from '../../../../Icon';
 
 const TABS = [
   ['suppliers', 'Suppliers'],
@@ -67,7 +68,7 @@ export default async function ClientListsPage({ params, searchParams }) {
     activity = data || [];
   }
 
-  const msg = sp?.err ? ['error', sp.err] : sp?.msg === 'rule_saved' ? ['ok', 'Supplier defaults saved ✓ — used on the next invoices read.'] : sp?.msg === 'qbo_synced' ? ['ok', 'Synced from QuickBooks ✓'] : null;
+  const msg = sp?.err ? ['error', sp.err] : sp?.msg === 'rule_saved' ? ['ok', 'Supplier defaults saved — used on the next invoices read.'] : sp?.msg === 'qbo_synced' ? ['ok', 'Synced from QuickBooks.'] : null;
   const here = `/clients/${id}/suppliers?${new URLSearchParams({ tab, ...(q ? { q } : {}) })}`;
   const tabLink = (t) => `/clients/${id}/suppliers?${new URLSearchParams({ tab: t, ...(q ? { q } : {}) })}`;
 
@@ -75,9 +76,9 @@ export default async function ClientListsPage({ params, searchParams }) {
     <div className="stack">
       <div className="header" style={{ marginBottom: 0 }}>
         <div>
-          <Link href={`/clients/${id}`} className="muted">← {client.name}</Link>
-          <h1 style={{ marginTop: 6 }}>Suppliers &amp; lists</h1>
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          <Link href={`/clients/${id}`} className="back"><Icon name="arrowLeft" size={14} />{client.name}</Link>
+          <h1>Suppliers &amp; lists</h1>
+          <p className="muted">
             From QuickBooks · last synced {when(client.qbo_synced_at)}
           </p>
         </div>
@@ -85,29 +86,34 @@ export default async function ClientListsPage({ params, searchParams }) {
           <form action={syncQboNow}>
             <input type="hidden" name="client" value={id} />
             <input type="hidden" name="back" value={here} />
-            <button className="btn secondary small">↻ Sync from QuickBooks</button>
+            <button className="btn secondary"><Icon name="refresh" />Sync from QuickBooks</button>
           </form>
         )}
       </div>
 
-      {msg && <div className={`notice ${msg[0] === 'error' ? 'error' : ''}`}>{msg[1]}</div>}
+      {msg && (
+        <div className={`notice ${msg[0] === 'error' ? 'error' : ''}`}>
+          <Icon name={msg[0] === 'error' ? 'alert' : 'check'} style={{ marginTop: 2 }} />
+          <span>{msg[1]}</span>
+        </div>
+      )}
 
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <div className="tabs" style={{ margin: 0 }}>
           {TABS.map(([t, label]) => (
             <Link key={t} href={tabLink(t)} className={tab === t ? 'active' : ''}>
               {label}
-              {t === 'suppliers' && ` (${(vendors || []).filter((v) => v.active).length})`}
-              {t === 'accounts' && ` (${(accounts || []).filter((a) => a.active).length})`}
-              {t === 'vat' && ` (${(taxCodes || []).filter((x) => x.active).length})`}
+              {t === 'suppliers' && <span className="count">{(vendors || []).filter((v) => v.active).length}</span>}
+              {t === 'accounts' && <span className="count">{(accounts || []).filter((a) => a.active).length}</span>}
+              {t === 'vat' && <span className="count">{(taxCodes || []).filter((x) => x.active).length}</span>}
             </Link>
           ))}
         </div>
         {tab !== 'activity' && (
           <form className="row" action={`/clients/${id}/suppliers`}>
             <input type="hidden" name="tab" value={tab} />
-            <input name="q" defaultValue={sp?.q || ''} placeholder="Search…" />
-            <button className="btn secondary small">Search</button>
+            <input name="q" defaultValue={sp?.q || ''} placeholder="Search…" style={{ width: 220 }} />
+            <button className="btn secondary"><Icon name="search" />Search</button>
           </form>
         )}
       </div>
@@ -115,8 +121,8 @@ export default async function ClientListsPage({ params, searchParams }) {
       {!client.qbo_realm_id && <div className="notice error">Connect QuickBooks on the client page first.</div>}
 
       {tab === 'suppliers' && (
-        <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-          <p className="muted" style={{ margin: 0, padding: '12px 16px', fontSize: 13 }}>
+        <div className="card flush table-wrap">
+          <p className="muted" style={{ padding: '12px 16px', fontSize: 13, borderBottom: '1px solid var(--border)' }}>
             Set a default category and VAT code per supplier. New invoices from that supplier use these instead of the AI guess.
             {nRules > 0 && ` ${nRules} supplier${nRules === 1 ? ' has' : 's have'} defaults.`}
           </p>
@@ -185,7 +191,7 @@ export default async function ClientListsPage({ params, searchParams }) {
       )}
 
       {tab === 'accounts' && (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card flush">
           {!aList.length ? (
             <div className="empty">No categories.</div>
           ) : (
@@ -200,7 +206,7 @@ export default async function ClientListsPage({ params, searchParams }) {
                     <td>{a.name}</td>
                     <td>{a.account_type}</td>
                     <td className="muted">{a.sub_type || '—'}</td>
-                    <td>{EXPENSE_TYPES.has(a.account_type) ? <span className="pill ok">Yes</span> : <span className="muted">—</span>}</td>
+                    <td>{EXPENSE_TYPES.has(a.account_type) ? <span className="pill ok plain">Yes</span> : <span className="muted">—</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -210,7 +216,7 @@ export default async function ClientListsPage({ params, searchParams }) {
       )}
 
       {tab === 'vat' && (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card flush">
           {!tList.length ? (
             <div className="empty">No VAT codes.</div>
           ) : (
@@ -222,7 +228,7 @@ export default async function ClientListsPage({ params, searchParams }) {
                 {tList.map((t) => (
                   <tr key={t.qbo_id}>
                     <td>{t.name}</td>
-                    <td>{t.is_purchase ? <span className="pill ok">Yes</span> : <span className="muted">Sales only</span>}</td>
+                    <td>{t.is_purchase ? <span className="pill ok plain">Yes</span> : <span className="muted">Sales only</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -232,7 +238,7 @@ export default async function ClientListsPage({ params, searchParams }) {
       )}
 
       {tab === 'activity' && (
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card flush">
           {!activity.length ? (
             <div className="empty">No activity yet.</div>
           ) : (

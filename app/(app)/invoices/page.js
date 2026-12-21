@@ -7,6 +7,8 @@ import { readPendingInvoices } from '@/lib/reader';
 import { audit } from '@/lib/audit';
 import { createSupplierFromInvoice } from '../actions';
 import ConfirmSubmit from '../ConfirmSubmit';
+import AutoSubmitSelect from '../AutoSubmitSelect';
+import Icon from '../../Icon';
 
 export const maxDuration = 300;
 
@@ -152,12 +154,20 @@ export default async function InvoicesPage({ searchParams }) {
       `Read ${sp.read}: ${sp.ready} ready, ${sp.review} need review.${Number(sp.errors) ? ` ${sp.errors} errors.` : ''}${sp.err ? ` ${sp.err}` : ''}`,
     ];
   else if (sp?.err) msg = ['error', sp.err];
-  else if (sp?.msg === 'supplier_created') msg = ['ok', `Supplier created in QuickBooks ✓ and linked to ${sp.n || 1} invoice(s).`];
-  else if (sp?.msg === 'supplier_linked') msg = ['ok', `Supplier already existed in QuickBooks, linked to ${sp.n || 1} invoice(s) ✓`];
+  else if (sp?.msg === 'supplier_created') msg = ['ok', `Supplier created in QuickBooks and linked to ${sp.n || 1} invoice(s).`];
+  else if (sp?.msg === 'supplier_linked') msg = ['ok', `Supplier already existed in QuickBooks, linked to ${sp.n || 1} invoice(s).`];
   else if (sp?.msg === 'missing') msg = ['error', 'Please pick both dates.'];
   else if (sp?.msg === 'nomailbox') msg = ['error', 'No email account connected for that client yet. Add one on the client page.'];
 
   const link = (s) => `/invoices?${qs({ status: s, client: clientId })}`;
+  const total = (allStatuses || []).length;
+  const showClient = !clientId;
+  const STATS = [
+    ['ready', 'Ready to post', 'var(--ok)'],
+    ['needs_review', 'Needs review', 'var(--warn)'],
+    ['new', 'Not read yet', 'var(--accent)'],
+    ['error', 'Errors', 'var(--bad)'],
+  ];
 
   return (
     <>
@@ -168,145 +178,170 @@ export default async function InvoicesPage({ searchParams }) {
         </div>
         <form className="row" action="/invoices">
           <input type="hidden" name="status" value={status} />
-          <select name="client" defaultValue={clientId}>
+          <AutoSubmitSelect name="client" defaultValue={clientId} aria-label="Client">
             <option value="">All clients</option>
             {clients?.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
-          </select>
-          <button className="btn secondary">Filter</button>
+          </AutoSubmitSelect>
+          <noscript><button className="btn secondary">Filter</button></noscript>
         </form>
       </div>
 
-      <div className="row" style={{ marginBottom: 14, alignItems: 'stretch' }}>
-        <form action={fetchInvoices} className="card row" style={{ flex: 1 }}>
-          <strong>Fetch from email</strong>
-          <select name="client" defaultValue={clientId}>
-            <option value="">All clients</option>
-            {clients?.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-          <input type="date" name="from" defaultValue={weekAgo} />
+      {msg && (
+        <div className={`notice ${msg[0] === 'error' ? 'error' : ''}`}>
+          <Icon name={msg[0] === 'error' ? 'alert' : 'check'} style={{ marginTop: 2 }} />
+          <span>{msg[1]}</span>
+        </div>
+      )}
+      {error && <div className="notice error"><Icon name="alert" style={{ marginTop: 2 }} />{error.message}</div>}
+
+      <div className="stats">
+        {STATS.map(([key, label, color]) => (
+          <Link key={key} href={link(key)} className="stat" style={status === key ? { borderColor: color } : undefined}>
+            <div className="stat-label"><span className="dot" style={{ background: color }} />{label}</div>
+            <div className="stat-value">{counts[key] || 0}</div>
+          </Link>
+        ))}
+      </div>
+
+      <div className="toolbar">
+        <form action={fetchInvoices} className="row">
+          <input type="hidden" name="client" value={clientId} />
+          <span className="toolbar-title"><Icon name="mail" />Fetch from email</span>
+          <input type="date" name="from" defaultValue={weekAgo} aria-label="From" />
           <span className="muted">to</span>
-          <input type="date" name="to" defaultValue={today} />
-          <button className="btn">Fetch &amp; read</button>
+          <input type="date" name="to" defaultValue={today} aria-label="To" />
+          <button className="btn"><Icon name="download" />Fetch &amp; read</button>
+          <span className="muted small-text">
+            {clientId ? `for ${clients?.find((c) => c.id === clientId)?.name || 'this client'}` : 'for all clients'}
+          </span>
         </form>
         {(counts.new > 0 || counts.error > 0) && (
-          <div className="card row">
+          <div className="row">
             {counts.new > 0 && (
               <form action={readNow}>
                 <input type="hidden" name="client" value={clientId} />
-                <button className="btn secondary">🤖 Read {counts.new} unread</button>
+                <button className="btn secondary"><Icon name="sparkles" />Read {counts.new} unread</button>
               </form>
             )}
             {counts.error > 0 && (
               <form action={readNow}>
                 <input type="hidden" name="client" value={clientId} />
                 <input type="hidden" name="retry" value="1" />
-                <button className="btn secondary">↻ Retry {counts.error} errors</button>
+                <button className="btn secondary"><Icon name="refresh" />Retry {counts.error} failed</button>
               </form>
             )}
           </div>
         )}
       </div>
 
-      {msg && <div className={`notice ${msg[0] === 'error' ? 'error' : ''}`} style={{ marginBottom: 14 }}>{msg[1]}</div>}
-      {error && <div className="notice error">{error.message}</div>}
-
       <div className="tabs">
         {STATUSES.map(([key, label]) => {
-          const n = key === 'all' ? (allStatuses || []).length : counts[key] || 0;
+          const n = key === 'all' ? total : counts[key] || 0;
           return (
             <Link key={key} href={link(key)} className={status === key ? 'active' : ''}>
-              {label} {n ? <span className="muted">({n})</span> : null}
+              {label}
+              {n ? <span className="count">{n}</span> : null}
             </Link>
           );
         })}
       </div>
 
-      <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+      <div className="card flush">
         {!invoices?.length ? (
           <div className="empty">
-            <p style={{ fontSize: 28, margin: 0 }}>📭</p>
-            <p>No invoices here.</p>
-            {!clients?.length && (
-              <p>
-                Start by <Link href="/clients">adding a client</Link>.
-              </p>
+            <div className="empty-icon"><Icon name="inbox" size={20} /></div>
+            <p className="empty-title">No invoices here</p>
+            {!clients?.length ? (
+              <p>Start by <Link href="/clients">adding a client</Link>.</p>
+            ) : (
+              <p>Fetch from email above, or pick another tab.</p>
             )}
           </div>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Supplier</th>
-                <th>Invoice no.</th>
-                <th>Date</th>
-                <th className="num">Net</th>
-                <th className="num">VAT</th>
-                <th className="num">Total</th>
-                <th>Account / VAT code</th>
-                <th>Status</th>
-                <th>File</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map((i) => (
-                <tr key={i.id}>
-                  <td>{i.clients?.name}</td>
-                  <td>
-                    {i.supplier_name || <span className="muted">—</span>}
-                    {i.extracted?.supplier_name_on_invoice &&
-                      i.extracted.supplier_name_on_invoice !== i.supplier_name && (
-                        <div className="muted" style={{ fontSize: 12 }}>on invoice: {i.extracted.supplier_name_on_invoice}</div>
-                      )}
-                    {i.flags?.includes('new_supplier') && i.supplier_name && (
-                      <div style={{ marginTop: 4 }}>
-                        <ConfirmSubmit
-                          action={createSupplierFromInvoice}
-                          fields={{ id: i.id, back: `/invoices?${qs({ status, client: clientId })}` }}
-                          label="+ Create supplier"
-                          confirmText={`Create "${i.extracted?.supplier_name_on_invoice || i.supplier_name}" as a new supplier in ${i.clients?.name || 'QuickBooks'}?\n\nIf a supplier with this exact name already exists, it will be linked instead.`}
-                        />
-                      </div>
-                    )}
-                  </td>
-                  <td>{i.invoice_number || '—'}</td>
-                  <td>{date(i.invoice_date)}</td>
-                  <td className="num">{money(i.net_amount, i.currency)}</td>
-                  <td className="num">{money(i.vat_amount, i.currency)}</td>
-                  <td className="num"><strong>{money(i.total_amount, i.currency)}</strong></td>
-                  <td style={{ fontSize: 12 }}>
-                    {i.extracted?.account_name || <span className="muted">—</span>}
-                    <div className="muted">{i.extracted?.tax_code_name || ''}</div>
-                  </td>
-                  <td style={{ whiteSpace: 'normal', minWidth: 140 }}>
-                    <span className={`pill ${i.status}`}>{STATUS_LABELS[i.status] || i.status}</span>
-                    {i.confidence != null && i.status !== 'new' && (
-                      <span className="muted" style={{ fontSize: 12, marginLeft: 6 }}>{Math.round(i.confidence * 100)}%</span>
-                    )}
-                    {!!i.flags?.length && (
-                      <div style={{ marginTop: 4, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                        {i.flags.map((f) => (
-                          <span key={f} className="pill needs_review" style={{ fontSize: 11, fontWeight: 500 }}>
-                            {FLAG_LABELS[f] || f}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {i.status === 'error' && i.error && (
-                      <div className="muted" style={{ fontSize: 11, marginTop: 4, maxWidth: 220 }}>{i.error.slice(0, 120)}</div>
-                    )}
-                  </td>
-                  <td>
-                    <a href={`/api/invoices/${i.id}/file`} target="_blank" rel="noreferrer">📄 {i.file_name || 'View'}</a>
-                  </td>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Supplier</th>
+                  {showClient && <th>Client</th>}
+                  <th>Date</th>
+                  <th className="num">Net</th>
+                  <th className="num">VAT</th>
+                  <th className="num">Total</th>
+                  <th>Account / VAT code</th>
+                  <th>Status</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {invoices.map((i) => {
+                  const flags = i.flags || [];
+                  return (
+                    <tr key={i.id}>
+                      <td className="wrap" style={{ minWidth: 200 }}>
+                        <div className="cell-main">{i.supplier_name || <span className="muted">Unknown supplier</span>}</div>
+                        <div className="cell-sub">
+                          {i.invoice_number ? `#${i.invoice_number}` : 'No invoice no.'}
+                          {i.extracted?.supplier_name_on_invoice &&
+                            i.extracted.supplier_name_on_invoice !== i.supplier_name &&
+                            ` · on invoice: ${i.extracted.supplier_name_on_invoice}`}
+                        </div>
+                        {flags.includes('new_supplier') && i.supplier_name && (
+                          <div style={{ marginTop: 6 }}>
+                            <ConfirmSubmit
+                              action={createSupplierFromInvoice}
+                              fields={{ id: i.id, back: `/invoices?${qs({ status, client: clientId })}` }}
+                              label="+ Create supplier"
+                              confirmText={`Create "${i.extracted?.supplier_name_on_invoice || i.supplier_name}" as a new supplier in ${i.clients?.name || 'QuickBooks'}?\n\nIf a supplier with this exact name already exists, it will be linked instead.`}
+                            />
+                          </div>
+                        )}
+                      </td>
+                      {showClient && <td className="muted">{i.clients?.name}</td>}
+                      <td className="muted">{date(i.invoice_date)}</td>
+                      <td className="num muted">{money(i.net_amount, i.currency)}</td>
+                      <td className="num muted">{money(i.vat_amount, i.currency)}</td>
+                      <td className="num strong">{money(i.total_amount, i.currency)}</td>
+                      <td className="wrap" style={{ minWidth: 150 }}>
+                        <div>{i.extracted?.account_name || <span className="muted">—</span>}</div>
+                        {i.extracted?.tax_code_name && <div className="cell-sub">{i.extracted.tax_code_name}</div>}
+                      </td>
+                      <td className="wrap" style={{ minWidth: 170 }}>
+                        <div className="row" style={{ gap: 6 }}>
+                          <span className={`pill ${i.status}`}>{STATUS_LABELS[i.status] || i.status}</span>
+                          {i.confidence != null && i.status !== 'new' && (
+                            <span className="muted small-text" title="AI confidence">{Math.round(i.confidence * 100)}%</span>
+                          )}
+                        </div>
+                        {!!flags.length && (
+                          <div className="flags">
+                            {flags.slice(0, 2).map((f) => (
+                              <span key={f} className="flag">{FLAG_LABELS[f] || f}</span>
+                            ))}
+                            {flags.length > 2 && (
+                              <span className="flag more" title={flags.slice(2).map((f) => FLAG_LABELS[f] || f).join(', ')}>
+                                +{flags.length - 2}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {i.status === 'error' && i.error && (
+                          <div className="cell-sub text-bad" style={{ maxWidth: 240 }}>{i.error.slice(0, 120)}</div>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <a className="icon-btn" href={`/api/invoices/${i.id}/file`} target="_blank" rel="noreferrer" title={i.file_name || 'View file'}>
+                          <Icon name="file" />
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </>
