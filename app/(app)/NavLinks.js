@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Icon from '../Icon';
+import LinkPending from '../LinkPending';
 
 const LINKS = [
   ['/invoices', 'Invoices', 'inbox'],
@@ -17,6 +18,7 @@ export default function NavLinks() {
         <Link key={href} href={href} className={path === href || path.startsWith(`${href}/`) ? 'active' : ''}>
           <Icon name={icon} />
           {label}
+          <LinkPending />
         </Link>
       ))}
     </nav>

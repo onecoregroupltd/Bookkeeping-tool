@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import Icon from '../Icon';
+import SubmitButton from '../SubmitButton';
 
 async function createFirm(formData) {
   'use server';
@@ -42,7 +43,7 @@ export default async function Onboarding() {
           Firm name
           <input name="name" required placeholder="e.g. One Core Bookkeeping" />
         </label>
-        <button className="btn block">Continue</button>
+        <SubmitButton className="btn block">Continue</SubmitButton>
       </form>
     </div>
   );

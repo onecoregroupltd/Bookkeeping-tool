@@ -7,6 +7,9 @@ import { fetchForMailboxes } from '@/lib/mail';
 import { readPendingInvoices } from '@/lib/reader';
 import ConfirmButton from '../ConfirmButton';
 import Icon from '../../../Icon';
+import SubmitButton from '../../../SubmitButton';
+import LinkPending from '../../../LinkPending';
+import ConnectLink from '../../../ConnectLink';
 import AutoFetchSelect from '../../AutoFetchSelect';
 import { setAutoFetch, syncQboNow } from '../../actions';
 
@@ -89,25 +92,26 @@ export default async function ClientPage({ params, searchParams }) {
   const sp = await searchParams;
   const { supabase } = await requireFirm();
 
-  const { data: client } = await supabase
-    .from('clients')
-    .select('id, name, qbo_realm_id, qbo_company_name, qbo_connected_at, qbo_synced_at, qbo_sync_error, mailboxes(id, provider, email, last_synced_at, auto_fetch, last_auto_error)')
-    .eq('id', id)
-    .maybeSingle();
-  if (!client) notFound();
-
-  const { data: invoices } = await supabase
-    .from('invoices')
-    .select('id, supplier_name, invoice_number, total_amount, status, file_name, email_received_at')
-    .eq('client_id', id)
-    .order('created_at', { ascending: false })
-    .limit(10);
-
   const count = (table) =>
     supabase.from(table).select('qbo_id', { count: 'exact', head: true }).eq('client_id', id).eq('active', true);
-  const [{ count: nVendors }, { count: nAccounts }, { count: nTax }] = client.qbo_realm_id
-    ? await Promise.all([count('qbo_vendors'), count('qbo_accounts'), count('qbo_tax_codes')])
-    : [{}, {}, {}];
+
+  const [{ data: client }, { data: invoices }, { count: nVendors }, { count: nAccounts }, { count: nTax }] = await Promise.all([
+    supabase
+      .from('clients')
+      .select('id, name, qbo_realm_id, qbo_company_name, qbo_connected_at, qbo_synced_at, qbo_sync_error, mailboxes(id, provider, email, last_synced_at, auto_fetch, last_auto_error)')
+      .eq('id', id)
+      .maybeSingle(),
+    supabase
+      .from('invoices')
+      .select('id, supplier_name, invoice_number, total_amount, status, file_name, email_received_at')
+      .eq('client_id', id)
+      .order('created_at', { ascending: false })
+      .limit(10),
+    count('qbo_vendors'),
+    count('qbo_accounts'),
+    count('qbo_tax_codes'),
+  ]);
+  if (!client) notFound();
 
   const m = sp?.err ? ['error', sp.err] : MESSAGES[sp?.msg];
   const msg = sp?.fetched
@@ -125,7 +129,7 @@ export default async function ClientPage({ params, searchParams }) {
           <h1>{client.name}</h1>
         </div>
         <div className="row">
-          <Link className="btn secondary" href={`/invoices?client=${client.id}`}><Icon name="inbox" />Invoices</Link>
+          <Link className="btn secondary" href={`/invoices?client=${client.id}`}><Icon name="inbox" />Invoices<LinkPending /></Link>
           <ConfirmButton
             action={deleteClient}
             id={client.id}
@@ -160,15 +164,15 @@ export default async function ClientPage({ params, searchParams }) {
               <>
                 <div className="stats" style={{ marginBottom: 0, gridTemplateColumns: 'repeat(3, 1fr)' }}>
                   <Link className="stat" href={`/clients/${client.id}/suppliers`}>
-                    <div className="stat-label">Suppliers</div>
+                    <div className="stat-label">Suppliers<LinkPending /></div>
                     <div className="stat-value" style={{ fontSize: 20 }}>{nVendors || 0}</div>
                   </Link>
                   <Link className="stat" href={`/clients/${client.id}/suppliers?tab=accounts`}>
-                    <div className="stat-label">Accounts</div>
+                    <div className="stat-label">Accounts<LinkPending /></div>
                     <div className="stat-value" style={{ fontSize: 20 }}>{nAccounts || 0}</div>
                   </Link>
                   <Link className="stat" href={`/clients/${client.id}/suppliers?tab=vat`}>
-                    <div className="stat-label">VAT codes</div>
+                    <div className="stat-label">VAT codes<LinkPending /></div>
                     <div className="stat-value" style={{ fontSize: 20 }}>{nTax || 0}</div>
                   </Link>
                 </div>
@@ -185,15 +189,15 @@ export default async function ClientPage({ params, searchParams }) {
               {client.qbo_realm_id && (
                 <form action={syncQboNow}>
                   <input type="hidden" name="client" value={client.id} />
-                  <button className="btn small"><Icon name="refresh" size={14} />Sync now</button>
+                  <SubmitButton className="btn small" icon={<Icon name="refresh" size={14} />} pendingLabel="Syncing…">Sync now</SubmitButton>
                 </form>
               )}
               {client.qbo_realm_id && (
-                <Link className="btn secondary small" href={`/clients/${client.id}/suppliers`}>Supplier defaults</Link>
+                <Link className="btn secondary small" href={`/clients/${client.id}/suppliers`}>Supplier defaults<LinkPending /></Link>
               )}
-              <a className={`btn small ${client.qbo_realm_id ? 'ghost' : ''}`} href={`/api/qbo/connect?client=${client.id}`}>
-                <Icon name="link" size={14} />{client.qbo_realm_id ? 'Reconnect' : 'Connect QuickBooks'}
-              </a>
+              <ConnectLink className={`btn small ${client.qbo_realm_id ? 'ghost' : ''}`} href={`/api/qbo/connect?client=${client.id}`} icon={<Icon name="link" size={14} />}>
+                {client.qbo_realm_id ? 'Reconnect' : 'Connect QuickBooks'}
+              </ConnectLink>
             </div>
           </div>
         </div>
@@ -209,8 +213,8 @@ export default async function ClientPage({ params, searchParams }) {
               </div>
             </div>
             <div className="row" style={{ gap: 6 }}>
-              <a className="btn secondary small" href={`/api/gmail/connect?client=${client.id}`}><Icon name="plus" size={14} />Gmail</a>
-              <a className="btn secondary small" href={`/api/outlook/connect?client=${client.id}`}><Icon name="plus" size={14} />Outlook</a>
+              <ConnectLink className="btn secondary small" href={`/api/gmail/connect?client=${client.id}`} icon={<Icon name="plus" size={14} />}>Gmail</ConnectLink>
+              <ConnectLink className="btn secondary small" href={`/api/outlook/connect?client=${client.id}`} icon={<Icon name="plus" size={14} />}>Outlook</ConnectLink>
             </div>
           </div>
           <div className="card-body">
@@ -241,7 +245,7 @@ export default async function ClientPage({ params, searchParams }) {
         <input type="date" name="from" defaultValue={weekAgo} aria-label="From" />
         <span className="muted">to</span>
         <input type="date" name="to" defaultValue={today} aria-label="To" />
-        <button className="btn"><Icon name="download" />Fetch &amp; read</button>
+        <SubmitButton icon={<Icon name="download" />} pendingLabel="Fetching…">Fetch &amp; read</SubmitButton>
       </form>
 
       {/* Recent invoices */}
@@ -249,8 +253,8 @@ export default async function ClientPage({ params, searchParams }) {
         <div className="card-head">
           <h2>Recent invoices</h2>
           <div className="row" style={{ gap: 4 }}>
-            <Link className="btn ghost small" href={`/clients/${client.id}/suppliers?tab=activity`}><Icon name="activity" size={14} />Activity</Link>
-            <Link className="btn ghost small" href={`/invoices?client=${client.id}`}>See all<Icon name="chevronRight" size={14} /></Link>
+            <Link className="btn ghost small" href={`/clients/${client.id}/suppliers?tab=activity`}><Icon name="activity" size={14} />Activity<LinkPending /></Link>
+            <Link className="btn ghost small" href={`/invoices?client=${client.id}`}>See all<Icon name="chevronRight" size={14} /><LinkPending /></Link>
           </div>
         </div>
         {!invoices?.length ? (

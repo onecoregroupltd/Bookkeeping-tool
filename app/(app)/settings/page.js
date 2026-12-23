@@ -6,6 +6,7 @@ import { audit } from '@/lib/audit';
 import AutoFetchSelect from '../AutoFetchSelect';
 import { setAutoFetch } from '../actions';
 import Icon from '../../Icon';
+import SubmitButton from '../../SubmitButton';
 
 const PROVIDERS = [
   ['anthropic', 'Claude (Anthropic)', 'claude-haiku-5-5'],
@@ -37,17 +38,19 @@ const when = (d) => (d ? new Date(d).toLocaleString('en-GB', { dateStyle: 'mediu
 export default async function SettingsPage({ searchParams }) {
   const sp = await searchParams;
   const { firm, supabase } = await requireFirm();
-  const { data: mailboxes } = await supabase
-    .from('mailboxes')
-    .select('id, provider, email, auto_fetch, last_synced_at, last_auto_error, clients(name)')
-    .eq('firm_id', firm.id)
-    .eq('active', true)
-    .order('email');
-  const { data: ai } = await createAdminClient()
-    .from('ai_settings')
-    .select('provider, model, api_key_enc, updated_at')
-    .eq('firm_id', firm.id)
-    .maybeSingle();
+  const [{ data: mailboxes }, { data: ai }] = await Promise.all([
+    supabase
+      .from('mailboxes')
+      .select('id, provider, email, auto_fetch, last_synced_at, last_auto_error, clients(name)')
+      .eq('firm_id', firm.id)
+      .eq('active', true)
+      .order('email'),
+    createAdminClient()
+      .from('ai_settings')
+      .select('provider, model, api_key_enc, updated_at')
+      .eq('firm_id', firm.id)
+      .maybeSingle(),
+  ]);
 
   return (
     <>
@@ -129,7 +132,7 @@ export default async function SettingsPage({ searchParams }) {
               <span className="field-hint">Keys are encrypted and never shown again.</span>
             </label>
             <div>
-              <button className="btn">Save changes</button>
+              <SubmitButton pendingLabel="Saving…">Save changes</SubmitButton>
             </div>
           </div>
         </form>

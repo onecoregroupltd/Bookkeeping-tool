@@ -19,8 +19,11 @@ export default function LoginPage() {
     const supabase = createClient();
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) setMsg({ type: 'error', text: error.message });
-      else router.replace('/invoices');
+      if (!error) {
+        router.replace('/invoices');
+        return; // stay busy until the next page shows
+      }
+      setMsg({ type: 'error', text: error.message });
     } else {
       const { error } = await supabase.auth.signUp({
         email,
@@ -54,6 +57,7 @@ export default function LoginPage() {
           <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <button className="btn block" disabled={busy}>
+          {busy && <span className="spinner" />}
           {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Sign up'}
         </button>
         <button

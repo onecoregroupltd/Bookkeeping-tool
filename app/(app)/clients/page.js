@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { requireFirm } from '@/lib/firm';
 import { QBO_ENV } from '@/lib/config';
 import Icon from '../../Icon';
+import LinkPending from '../../LinkPending';
+import ConnectLink from '../../ConnectLink';
 
 const MESSAGES = {
   qbo_error: { type: 'error', text: 'QuickBooks connection failed. Please try again.' },
@@ -30,7 +32,7 @@ export default async function ClientsPage({ searchParams }) {
             {QBO_ENV === 'sandbox' && ' QuickBooks is in sandbox mode.'}
           </p>
         </div>
-        <a className="btn" href="/api/qbo/connect"><Icon name="plus" />Add client from QuickBooks</a>
+        <ConnectLink href="/api/qbo/connect" icon={<Icon name="plus" />}>Add client from QuickBooks</ConnectLink>
       </div>
 
       {msg && (
@@ -70,6 +72,7 @@ export default async function ClientsPage({ searchParams }) {
                             <span className="cell-sub" style={{ display: 'block' }}>{c.qbo_company_name}</span>
                           )}
                         </span>
+                        <LinkPending />
                       </Link>
                     </td>
                     <td>
@@ -83,7 +86,7 @@ export default async function ClientsPage({ searchParams }) {
                         : 'None'}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <Link className="icon-btn" href={`/clients/${c.id}`} title="Open"><Icon name="chevronRight" /></Link>
+                      <Link className="icon-btn" href={`/clients/${c.id}`} title="Open"><Icon name="chevronRight" /><LinkPending /></Link>
                     </td>
                   </tr>
                 ))}

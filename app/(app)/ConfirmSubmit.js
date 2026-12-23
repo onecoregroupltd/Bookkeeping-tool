@@ -1,4 +1,5 @@
 'use client';
+import SubmitButton from '../SubmitButton';
 
 // Small form with hidden fields and a confirm() before submitting.
 export default function ConfirmSubmit({ action, fields = {}, label, confirmText, className = 'btn secondary small' }) {
@@ -13,7 +14,7 @@ export default function ConfirmSubmit({ action, fields = {}, label, confirmText,
       {Object.entries(fields).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v ?? ''} />
       ))}
-      <button className={className}>{label}</button>
+      <SubmitButton className={className}>{label}</SubmitButton>
     </form>
   );
 }

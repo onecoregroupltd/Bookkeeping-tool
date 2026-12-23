@@ -243,3 +243,17 @@ a.stat:hover { border-color: var(--border-strong); color: var(--text); }
   .user-box { border: 0; padding: 0; }
   .main { padding: 20px 16px 40px; }
 }
+
+/* ---------- Click feedback ---------- */
+.btn:active:not(:disabled), .icon-btn:active, .nav a:active, .tabs a:active, a.stat:active { transform: scale(.97); }
+.btn[aria-busy='true'] { opacity: .75; cursor: progress; }
+.spinner, .link-pending {
+  width: 14px; height: 14px; border-radius: 999px; flex-shrink: 0; display: inline-block;
+  border: 2px solid currentColor; border-right-color: transparent; animation: spin .6s linear infinite;
+}
+.nav .link-pending { margin-left: auto; }
+.link-pending { width: 12px; height: 12px; }
+.nav a:has(.link-pending) { background: var(--bg); color: var(--text); }
+.tabs a:has(.link-pending) { background: var(--panel); color: var(--text); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.icon-btn:has(.link-pending) svg, .icon-btn:has(.spinner) svg { display: none; }

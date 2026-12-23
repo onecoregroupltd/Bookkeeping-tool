@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { requireFirm } from '@/lib/firm';
 import { createClient } from '@/lib/supabase/server';
 import Icon from '../Icon';
+import SubmitButton from '../SubmitButton';
 import NavLinks from './NavLinks';
 
 async function logout() {
@@ -30,9 +31,7 @@ export default async function AppLayout({ children }) {
           <div className="avatar">{(user.email || '?').slice(0, 1).toUpperCase()}</div>
           <div className="user-email" title={user.email}>{user.email}</div>
           <form action={logout}>
-            <button className="icon-btn" title="Log out" style={{ background: 'none', cursor: 'pointer' }}>
-              <Icon name="logout" />
-            </button>
+            <SubmitButton className="icon-btn" title="Log out" style={{ background: 'none', cursor: 'pointer' }} icon={<Icon name="logout" />} />
           </form>
         </div>
       </aside>

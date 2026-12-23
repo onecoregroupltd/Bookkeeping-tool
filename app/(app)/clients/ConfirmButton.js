@@ -1,4 +1,5 @@
 'use client';
+import SubmitButton from '../../SubmitButton';
 
 export default function ConfirmButton({ action, id, label, confirmText, small }) {
   return (
@@ -10,7 +11,7 @@ export default function ConfirmButton({ action, id, label, confirmText, small })
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <button className={`btn secondary danger ${small ? 'small' : ''}`}>{label}</button>
+      <SubmitButton className={`btn secondary danger ${small ? 'small' : ''}`}>{label}</SubmitButton>
     </form>
   );
 }

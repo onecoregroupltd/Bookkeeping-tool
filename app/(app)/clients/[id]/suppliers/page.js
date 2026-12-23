@@ -3,7 +3,11 @@ import { notFound } from 'next/navigation';
 import { requireFirm } from '@/lib/firm';
 import { EXPENSE_TYPES } from '@/lib/qboSync';
 import { saveSupplierRule, syncQboNow } from '../../../actions';
+import Form from 'next/form';
+import OptionSelect from '../../../OptionSelect';
 import Icon from '../../../../Icon';
+import SubmitButton from '../../../../SubmitButton';
+import LinkPending from '../../../../LinkPending';
 
 const TABS = [
   ['suppliers', 'Suppliers'],
@@ -30,24 +34,34 @@ export default async function ClientListsPage({ params, searchParams }) {
   const q = String(sp?.q || '').trim().toLowerCase();
   const { supabase } = await requireFirm();
 
-  const { data: client } = await supabase.from('clients').select('id, name, qbo_realm_id, qbo_synced_at').eq('id', id).maybeSingle();
-  if (!client) notFound();
-
-  const [{ data: vendors }, { data: accounts }, { data: taxCodes }, { data: rules }] = await Promise.all([
+  const [{ data: client }, { data: vendors }, { data: accounts }, { data: taxCodes }, { data: rules }, { data: inv }, { data: log }] = await Promise.all([
+    supabase.from('clients').select('id, name, qbo_realm_id, qbo_synced_at').eq('id', id).maybeSingle(),
     supabase.from('qbo_vendors').select('qbo_id, name, email, active').eq('client_id', id).order('name'),
     supabase.from('qbo_accounts').select('qbo_id, name, account_type, sub_type, acct_num, active').eq('client_id', id).order('name'),
     supabase.from('qbo_tax_codes').select('qbo_id, name, is_purchase, active').eq('client_id', id).order('name'),
     supabase.from('supplier_rules').select('supplier_qbo_id, supplier_name, account_qbo_id, tax_code_qbo_id').eq('client_id', id),
+    supabase.from('invoices').select('supplier_qbo_id').eq('client_id', id).not('supplier_qbo_id', 'is', null),
+    tab === 'activity'
+      ? supabase
+          .from('audit_log')
+          .select('id, action, details, created_at, entity_id')
+          .or(`entity_id.eq.${id},details->>clientId.eq.${id}`)
+          .order('created_at', { ascending: false })
+          .limit(100)
+      : { data: [] },
   ]);
+  if (!client) notFound();
+  const activity = log || [];
 
   // Invoice counts per supplier
-  const { data: inv } = await supabase.from('invoices').select('supplier_qbo_id').eq('client_id', id).not('supplier_qbo_id', 'is', null);
   const invCount = {};
   (inv || []).forEach((r) => (invCount[r.supplier_qbo_id] = (invCount[r.supplier_qbo_id] || 0) + 1));
 
   const ruleFor = (v) => (rules || []).find((r) => r.supplier_qbo_id === v.qbo_id) || (rules || []).find((r) => r.supplier_name === v.name);
   const expenseAccounts = (accounts || []).filter((a) => a.active && EXPENSE_TYPES.has(a.account_type));
+  const accountOptions = expenseAccounts.map((a) => [a.qbo_id, `${a.acct_num ? `${a.acct_num} · ` : ''}${a.name}`]);
   const purchaseCodes = (taxCodes || []).filter((t) => t.active && t.is_purchase);
+  const taxOptions = purchaseCodes.map((t) => [t.qbo_id, t.name]);
   const accName = Object.fromEntries((accounts || []).map((a) => [a.qbo_id, a.name]));
   const taxName = Object.fromEntries((taxCodes || []).map((t) => [t.qbo_id, t.name]));
 
@@ -56,17 +70,6 @@ export default async function ClientListsPage({ params, searchParams }) {
   const aList = (accounts || []).filter((a) => a.active && (match(a.name) || match(a.account_type) || match(a.acct_num)));
   const tList = (taxCodes || []).filter((t) => t.active && match(t.name));
   const nRules = (rules || []).length;
-
-  let activity = [];
-  if (tab === 'activity') {
-    const { data } = await supabase
-      .from('audit_log')
-      .select('id, action, details, created_at, entity_id')
-      .or(`entity_id.eq.${id},details->>clientId.eq.${id}`)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    activity = data || [];
-  }
 
   const msg = sp?.err ? ['error', sp.err] : sp?.msg === 'rule_saved' ? ['ok', 'Supplier defaults saved — used on the next invoices read.'] : sp?.msg === 'qbo_synced' ? ['ok', 'Synced from QuickBooks.'] : null;
   const here = `/clients/${id}/suppliers?${new URLSearchParams({ tab, ...(q ? { q } : {}) })}`;
@@ -86,7 +89,7 @@ export default async function ClientListsPage({ params, searchParams }) {
           <form action={syncQboNow}>
             <input type="hidden" name="client" value={id} />
             <input type="hidden" name="back" value={here} />
-            <button className="btn secondary"><Icon name="refresh" />Sync from QuickBooks</button>
+            <SubmitButton className="btn secondary" icon={<Icon name="refresh" />} pendingLabel="Syncing…">Sync from QuickBooks</SubmitButton>
           </form>
         )}
       </div>
@@ -106,15 +109,16 @@ export default async function ClientListsPage({ params, searchParams }) {
               {t === 'suppliers' && <span className="count">{(vendors || []).filter((v) => v.active).length}</span>}
               {t === 'accounts' && <span className="count">{(accounts || []).filter((a) => a.active).length}</span>}
               {t === 'vat' && <span className="count">{(taxCodes || []).filter((x) => x.active).length}</span>}
+              <LinkPending />
             </Link>
           ))}
         </div>
         {tab !== 'activity' && (
-          <form className="row" action={`/clients/${id}/suppliers`}>
+          <Form className="row" action={`/clients/${id}/suppliers`}>
             <input type="hidden" name="tab" value={tab} />
             <input name="q" defaultValue={sp?.q || ''} placeholder="Search…" style={{ width: 220 }} />
-            <button className="btn secondary"><Icon name="search" />Search</button>
-          </form>
+            <SubmitButton className="btn secondary" icon={<Icon name="search" />}>Search</SubmitButton>
+          </Form>
         )}
       </div>
 
@@ -153,27 +157,17 @@ export default async function ClientListsPage({ params, searchParams }) {
                         {invCount[v.qbo_id] ? <Link href={`/invoices?client=${id}`}>{invCount[v.qbo_id]}</Link> : <span className="muted">0</span>}
                       </td>
                       <td>
-                        <select form={f} name="account" defaultValue={r?.account_qbo_id || ''} style={{ maxWidth: 260 }}>
-                          <option value="">— AI decides —</option>
-                          {expenseAccounts.map((a) => (
-                            <option key={a.qbo_id} value={a.qbo_id}>{a.acct_num ? `${a.acct_num} · ` : ''}{a.name}</option>
-                          ))}
-                        </select>
+                        <OptionSelect form={f} name="account" defaultValue={r?.account_qbo_id || ''} style={{ maxWidth: 260 }} empty="— AI decides —" options={accountOptions} />
                       </td>
                       <td>
-                        <select form={f} name="tax_code" defaultValue={r?.tax_code_qbo_id || ''} style={{ maxWidth: 200 }}>
-                          <option value="">— AI decides —</option>
-                          {purchaseCodes.map((t) => (
-                            <option key={t.qbo_id} value={t.qbo_id}>{t.name}</option>
-                          ))}
-                        </select>
+                        <OptionSelect form={f} name="tax_code" defaultValue={r?.tax_code_qbo_id || ''} style={{ maxWidth: 200 }} empty="— AI decides —" options={taxOptions} />
                       </td>
                       <td>
                         <form id={f} action={saveSupplierRule}>
                           <input type="hidden" name="client" value={id} />
                           <input type="hidden" name="vendor" value={v.qbo_id} />
                           <input type="hidden" name="back" value={here} />
-                          <button className="btn small secondary">Save</button>
+                          <SubmitButton className="btn small secondary">Save</SubmitButton>
                         </form>
                         {r && (
                           <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>

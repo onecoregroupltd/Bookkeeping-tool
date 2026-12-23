@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Form from 'next/form';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireFirm } from '@/lib/firm';
@@ -9,6 +10,8 @@ import { createSupplierFromInvoice } from '../actions';
 import ConfirmSubmit from '../ConfirmSubmit';
 import AutoSubmitSelect from '../AutoSubmitSelect';
 import Icon from '../../Icon';
+import SubmitButton from '../../SubmitButton';
+import LinkPending from '../../LinkPending';
 
 export const maxDuration = 300;
 
@@ -117,8 +120,6 @@ export default async function InvoicesPage({ searchParams }) {
   const status = sp?.status || 'all';
   const clientId = sp?.client || '';
 
-  const { data: clients } = await supabase.from('clients').select('id, name').eq('firm_id', firm.id).order('name');
-
   let q = supabase
     .from('invoices')
     .select(
@@ -129,11 +130,15 @@ export default async function InvoicesPage({ searchParams }) {
     .limit(200);
   if (status !== 'all') q = q.eq('status', status);
   if (clientId) q = q.eq('client_id', clientId);
-  const { data: invoices, error } = await q;
 
   let cq = supabase.from('invoices').select('status').eq('firm_id', firm.id);
   if (clientId) cq = cq.eq('client_id', clientId);
-  const { data: allStatuses } = await cq;
+
+  const [{ data: clients }, { data: invoices, error }, { data: allStatuses }] = await Promise.all([
+    supabase.from('clients').select('id, name').eq('firm_id', firm.id).order('name'),
+    q,
+    cq,
+  ]);
   const counts = {};
   (allStatuses || []).forEach((r) => (counts[r.status] = (counts[r.status] || 0) + 1));
 
@@ -176,16 +181,16 @@ export default async function InvoicesPage({ searchParams }) {
           <h1>Invoices</h1>
           <p className="muted">Supplier invoices collected from client emails.</p>
         </div>
-        <form className="row" action="/invoices">
+        <Form className="row" action="/invoices">
           <input type="hidden" name="status" value={status} />
-          <AutoSubmitSelect name="client" defaultValue={clientId} aria-label="Client">
+          <AutoSubmitSelect key={clientId} name="client" defaultValue={clientId} aria-label="Client">
             <option value="">All clients</option>
             {clients?.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </AutoSubmitSelect>
           <noscript><button className="btn secondary">Filter</button></noscript>
-        </form>
+        </Form>
       </div>
 
       {msg && (
@@ -199,7 +204,7 @@ export default async function InvoicesPage({ searchParams }) {
       <div className="stats">
         {STATS.map(([key, label, color]) => (
           <Link key={key} href={link(key)} className="stat" style={status === key ? { borderColor: color } : undefined}>
-            <div className="stat-label"><span className="dot" style={{ background: color }} />{label}</div>
+            <div className="stat-label"><span className="dot" style={{ background: color }} />{label}<LinkPending /></div>
             <div className="stat-value">{counts[key] || 0}</div>
           </Link>
         ))}
@@ -212,7 +217,7 @@ export default async function InvoicesPage({ searchParams }) {
           <input type="date" name="from" defaultValue={weekAgo} aria-label="From" />
           <span className="muted">to</span>
           <input type="date" name="to" defaultValue={today} aria-label="To" />
-          <button className="btn"><Icon name="download" />Fetch &amp; read</button>
+          <SubmitButton icon={<Icon name="download" />} pendingLabel="Fetching…">Fetch &amp; read</SubmitButton>
           <span className="muted small-text">
             {clientId ? `for ${clients?.find((c) => c.id === clientId)?.name || 'this client'}` : 'for all clients'}
           </span>
@@ -222,14 +227,14 @@ export default async function InvoicesPage({ searchParams }) {
             {counts.new > 0 && (
               <form action={readNow}>
                 <input type="hidden" name="client" value={clientId} />
-                <button className="btn secondary"><Icon name="sparkles" />Read {counts.new} unread</button>
+                <SubmitButton className="btn secondary" icon={<Icon name="sparkles" />} pendingLabel="Reading…">Read {counts.new} unread</SubmitButton>
               </form>
             )}
             {counts.error > 0 && (
               <form action={readNow}>
                 <input type="hidden" name="client" value={clientId} />
                 <input type="hidden" name="retry" value="1" />
-                <button className="btn secondary"><Icon name="refresh" />Retry {counts.error} failed</button>
+                <SubmitButton className="btn secondary" icon={<Icon name="refresh" />} pendingLabel="Retrying…">Retry {counts.error} failed</SubmitButton>
               </form>
             )}
           </div>
@@ -243,6 +248,7 @@ export default async function InvoicesPage({ searchParams }) {
             <Link key={key} href={link(key)} className={status === key ? 'active' : ''}>
               {label}
               {n ? <span className="count">{n}</span> : null}
+              <LinkPending />
             </Link>
           );
         })}
