@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import Icon from '../Icon';
@@ -67,6 +68,12 @@ export default function LoginPage() {
         >
           {mode === 'login' ? 'New here? Create account' : 'Have an account? Log in'}
         </button>
+        <p className="muted small-text" style={{ textAlign: 'center' }}>
+          {mode === 'signup' && 'By signing up you accept our '}
+          <Link href="/terms">{mode === 'signup' ? 'licence agreement' : 'Licence agreement'}</Link>
+          {mode === 'signup' ? ' and ' : ' · '}
+          <Link href="/privacy">{mode === 'signup' ? 'privacy policy' : 'Privacy policy'}</Link>
+        </p>
       </form>
     </div>
   );
